@@ -914,6 +914,16 @@ public class SchemaCompatibilityRunner implements ApplicationRunner {
                     updated_time DATETIME,
                     deleted TINYINT DEFAULT 0,
                     period_type VARCHAR(10) DEFAULT NULL COMMENT 'VIP订单计费周期：month/quarter/year；NULL 视为 month（兼容历史订单）',
+                    activity_id BIGINT NULL,
+                    activity_plan_id BIGINT NULL,
+                    activity_name VARCHAR(100) NULL,
+                    original_price_cent BIGINT NULL,
+                    activity_price_cent BIGINT NULL,
+                    discount_cent BIGINT NOT NULL DEFAULT 0,
+                    is_activity_order TINYINT NOT NULL DEFAULT 0,
+                    quota_preoccupied TINYINT NOT NULL DEFAULT 0,
+                    activity_rule_version INT NULL,
+                    INDEX idx_payment_order_activity(activity_id, is_activity_order, deleted),
                     UNIQUE KEY uk_payment_order_gateway_trade(out_trade_no),
                     INDEX idx_payment_order_user(user_id, created_time),
                     INDEX idx_payment_order_status(status),
@@ -3160,6 +3170,33 @@ public class SchemaCompatibilityRunner implements ApplicationRunner {
         addColumnIfMissing("payment_order", "updated_time", "DATETIME NULL");
         addColumnIfMissing("payment_order", "deleted", "TINYINT DEFAULT 0");
         addColumnIfMissing("payment_order", "period_type", "VARCHAR(10) NULL");
+        addColumnIfMissing("payment_order", "activity_id", "BIGINT NULL");
+        addColumnIfMissing("payment_order", "activity_plan_id", "BIGINT NULL");
+        addColumnIfMissing("payment_order", "activity_name", "VARCHAR(100) NULL");
+        addColumnIfMissing("payment_order", "original_price_cent", "BIGINT NULL");
+        addColumnIfMissing("payment_order", "activity_price_cent", "BIGINT NULL");
+        addColumnIfMissing("payment_order", "discount_cent", "BIGINT NOT NULL DEFAULT 0");
+        addColumnIfMissing("payment_order", "is_activity_order", "TINYINT NOT NULL DEFAULT 0");
+        addColumnIfMissing("payment_order", "quota_preoccupied", "TINYINT NOT NULL DEFAULT 0");
+        addColumnIfMissing("payment_order", "activity_rule_version", "INT NULL");
+        addIndexIfMissing("payment_order", "idx_payment_order_activity",
+                "ALTER TABLE payment_order ADD INDEX idx_payment_order_activity (activity_id, is_activity_order, deleted)");
+        createTable("""
+                CREATE TABLE IF NOT EXISTS xianyu_sys_setting (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    setting_key VARCHAR(100) NOT NULL,
+                    setting_value TEXT,
+                    description VARCHAR(500),
+                    deleted TINYINT NOT NULL DEFAULT 0,
+                    created_time DATETIME,
+                    updated_time DATETIME,
+                    UNIQUE KEY uk_xianyu_sys_setting_key(setting_key)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """, "xianyu_sys_setting");
+        addColumnIfMissing("xianyu_sys_setting", "description", "VARCHAR(500) NULL");
+        addColumnIfMissing("xianyu_sys_setting", "deleted", "TINYINT NOT NULL DEFAULT 0");
+        addIndexIfMissing("xianyu_sys_setting", "uk_xianyu_sys_setting_key",
+                "ALTER TABLE xianyu_sys_setting ADD UNIQUE KEY uk_xianyu_sys_setting_key (setting_key)");
         createIndexIfMissing("payment_order", "idx_payment_order_config",
                 "CREATE INDEX idx_payment_order_config ON payment_order(payment_config_id)");
         createIndexIfMissing("payment_order", "uk_payment_order_gateway_trade",
@@ -3191,6 +3228,8 @@ public class SchemaCompatibilityRunner implements ApplicationRunner {
         addColumnIfMissing("operation_log", "result", "TINYINT DEFAULT 1");
         addColumnIfMissing("operation_log", "deleted", "TINYINT DEFAULT 0");
         addColumnIfMissing("operation_log", "updated_time", "DATETIME NULL");
+        // 平台级（无租户）管理员的操作审计必须允许 tenant_id 为空，否则修改密码等操作会被审计失败回滚。
+        executeQuietly("ALTER TABLE operation_log MODIFY COLUMN tenant_id BIGINT NULL");
         addColumnIfMissing("opportunity_image_history", "tenant_id", "BIGINT NOT NULL DEFAULT 0");
         addColumnIfMissing("opportunity_image_history", "user_id", "BIGINT NOT NULL DEFAULT 0");
         addColumnIfMissing("opportunity_image_history", "request_id", "VARCHAR(64) NOT NULL DEFAULT ''");
@@ -3303,6 +3342,10 @@ public class SchemaCompatibilityRunner implements ApplicationRunner {
         createIndexIfMissing("tenant_storage_asset", "idx_storage_asset_owner",
                 "CREATE INDEX idx_storage_asset_owner ON tenant_storage_asset(tenant_id, owner_type, owner_id, status)");
         addColumnIfMissing("sys_user", "vip_level", "INT DEFAULT 0");
+        addColumnIfMissing("sys_user", "avatar", "TEXT NULL");
+        addColumnIfMissing("sys_user", "user_type", "TINYINT DEFAULT 1");
+        addColumnIfMissing("sys_user", "last_login_time", "DATETIME NULL");
+        addColumnIfMissing("sys_user", "last_login_ip", "VARCHAR(50) NULL");
         addColumnIfMissing("ai_model_price_config", "cached_input_price_per_1k", "DECIMAL(18,8) DEFAULT 0");
         addColumnIfMissing("ai_model_price_config", "billing_unit", "VARCHAR(20) DEFAULT '1K'");
         addColumnIfMissing("ai_model_price_config", "cost_per_image", "DECIMAL(18,8) DEFAULT 0");
@@ -3568,7 +3611,21 @@ public class SchemaCompatibilityRunner implements ApplicationRunner {
     private void recordFailure(String operation, Exception error) {
         String errorType = error == null ? "UnknownError" : error.getClass().getSimpleName();
         failures.add(operation + ": " + errorType);
-        log.error("SchemaCompatibilityRunner: {} failed, errorType={}", operation, errorType);
+        log.error("SchemaCompatibilityRunner: {} failed, errorType={}, message={}",
+                operation, errorType, error == null ? "" : error.getMessage());
+    }
+
+    private void addIndexIfMissing(String tableName, String indexName, String ddl) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?",
+                    Integer.class, tableName, indexName);
+            if (count == null || count == 0) {
+                jdbcTemplate.execute(ddl);
+            }
+        } catch (Exception e) {
+            recordFailure("create index " + indexName, e);
+        }
     }
 
     private boolean tableExists(String tableName) {
