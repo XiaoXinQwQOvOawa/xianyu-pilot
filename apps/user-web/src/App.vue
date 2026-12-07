@@ -343,8 +343,9 @@ function clearMediaSessionTimer() {
 async function initializeMediaSession({ silent = false } = {}) {
   clearMediaSessionTimer()
   try {
-    const response = await createMediaSession()
-    if (response?.data?.ready !== true) {
+    // createMediaSession() already unwraps payload.data and verifies data.ready.
+    const mediaSession = await createMediaSession()
+    if (mediaSession?.ready !== true) {
       throw new Error('私有媒体会话未被服务端确认')
     }
     // The server issues a short-lived, path-restricted cookie. Refresh before
