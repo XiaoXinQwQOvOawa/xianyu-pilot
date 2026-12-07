@@ -367,7 +367,12 @@ services:
       - app
 
   user-web:
-    build: ./apps/user-web
+    build:
+      context: ./apps/user-web
+      args:
+        VITE_TERMS_URL: ${VITE_TERMS_URL:-/terms.html}
+        VITE_PRIVACY_URL: ${VITE_PRIVACY_URL:-/privacy.html}
+        VITE_ICP_LICENSE: ${VITE_ICP_LICENSE:-}
     container_name: xianyu-user-web
     restart: unless-stopped
     init: true
