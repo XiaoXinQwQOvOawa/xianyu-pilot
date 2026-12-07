@@ -20,7 +20,8 @@ class CardServiceSecurityTest {
     void createRejectsRecordBreakingControlCharactersBeforeDatabaseWork() {
         CardGroupMapper groupMapper = mock(CardGroupMapper.class);
         CardItemMapper itemMapper = mock(CardItemMapper.class);
-        CardService service = new CardService(groupMapper, itemMapper);
+        AcgFakaDeliveryService acgFakaDeliveryService = mock(AcgFakaDeliveryService.class);
+        CardService service = new CardService(groupMapper, itemMapper, acgFakaDeliveryService);
 
         BizException error = assertThrows(BizException.class,
                 () -> service.createItem(7L, 9L, "first\nsecond"));
@@ -33,7 +34,8 @@ class CardServiceSecurityTest {
     void exportRejectsExcessiveRowCountBeforeLoadingAllSecretsIntoMemory() {
         CardGroupMapper groupMapper = mock(CardGroupMapper.class);
         CardItemMapper itemMapper = mock(CardItemMapper.class);
-        CardService service = new CardService(groupMapper, itemMapper);
+        AcgFakaDeliveryService acgFakaDeliveryService = mock(AcgFakaDeliveryService.class);
+        CardService service = new CardService(groupMapper, itemMapper, acgFakaDeliveryService);
         CardGroup group = new CardGroup();
         group.setId(9L);
         group.setTenantId(7L);

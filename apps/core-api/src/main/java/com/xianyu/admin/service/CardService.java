@@ -29,10 +29,13 @@ public class CardService {
 
     private final CardGroupMapper groupMapper;
     private final CardItemMapper itemMapper;
+    private final AcgFakaDeliveryService acgFakaDeliveryService;
 
-    public CardService(CardGroupMapper groupMapper, CardItemMapper itemMapper) {
+    public CardService(CardGroupMapper groupMapper, CardItemMapper itemMapper,
+                       AcgFakaDeliveryService acgFakaDeliveryService) {
         this.groupMapper = groupMapper;
         this.itemMapper = itemMapper;
+        this.acgFakaDeliveryService = acgFakaDeliveryService;
     }
 
     /**
@@ -170,6 +173,9 @@ public class CardService {
         if (group == null) {
             throw new BizException(404, "卡片组不存在");
         }
+        if (acgFakaDeliveryService.isExternalGroup(tenantId, groupId)) {
+            throw new BizException(409, "该卡密组已绑定发卡网外部货源，不能导入本地卡密");
+        }
         if (itemMapper.countDuplicateContent(tenantId, groupId, safeContent) > 0) {
             throw new BizException(400, "卡密内容已存在，请勿重复导入");
         }
@@ -192,6 +198,9 @@ public class CardService {
         CardGroup group = groupMapper.findById(tenantId, groupId);
         if (group == null) {
             throw new BizException(404, "卡密组不存在");
+        }
+        if (acgFakaDeliveryService.isExternalGroup(tenantId, groupId)) {
+            throw new BizException(409, "该卡密组为发卡网外部货源，请走自动发货提卡");
         }
         int affected = itemMapper.claimUnusedOne(tenantId, groupId, orderId);
         if (affected == 0) {

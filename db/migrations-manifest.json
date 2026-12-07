@@ -913,6 +913,14 @@
           "sha256": "668a884ab04c6823cc3fe4dc181f3fffd16de8199727779c13c90427877c15ff",
           "risk": "expand",
           "rollback": "restore"
+        },
+        {
+          "version": "1.35",
+          "description": "add acg_faka_source table for ACG-Faka external card group binding",
+          "path": "apps/automation-service/migrations/V1.35__create_acg_faka_source.sql",
+          "sha256": "d902e5c427d8a884c7d35d11f140fd96a16235039b85d31fa18648345eb946bd",
+          "risk": "expand",
+          "rollback": "restore"
         }
       ],
       "quarantined": []

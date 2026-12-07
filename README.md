@@ -32,6 +32,7 @@ git diff upstream/main --stat
 - **商机挖掘**：按关键词 / 类目 / 对标店铺搜索热门商品，支持快速（MTOP 直调）、慢速（浏览器）、智能（自动降级）三种模式
 - **滑块求解**：多浏览器后端（Playwright / patchright / CloakBrowser）、冷却与成败记录、代理池与 x5sec 缓存
 - **自动发货与通知**：短信 / 邮件 / Webhook / 飞书等多渠道，规则模板可配置
+- **ACG-Faka 发卡网对接**：卡密组可绑定发卡网外部货源，自动提卡、失败归还、成功确认，RSA-SHA256 非对称鉴权，可选载荷加密
 - **运营分析**：仪表盘、订单统计、商品数据分析、增长合伙人体系
 - **双端界面**：管理后台（admin-web）与用户端（user-web）
 
@@ -124,6 +125,19 @@ docker compose up -d --build
 - **端口与跨域**：`BACKEND_PORT`、`ADMIN_WEB_PORT`、`USER_WEB_PORT`、`*_CORS_ALLOWED_ORIGINS`
 - **代理与滑块**：`USE_RESIDENTIAL_PROXY`、`RESIDENTIAL_PROXY_*`、`SLIDER_BROWSER_BACKEND`
 - **监控**：`MONITORING_ENABLED` 及 `MONITORING_*`（默认关闭）
+
+## 🔗 ACG-Faka 发卡网对接
+
+卡密仓库里的任意卡密组都可以额外绑定一个 ACG-Faka 发卡网外部货源：
+
+1. 发卡网侧：把本仓库 `integrations/acg-faka/AcgFakaBridge/` 整个目录放入 ACG-Faka 站点 `app/Plugin/`，后台启用；
+2. 闲鱼侧：卡密仓库 → 目标卡密组 →「发卡网」→ 保存货源，复制生成的**客户端公钥**；
+3. 发卡网侧：把客户端公钥粘贴到插件配置，保存并启用；复制插件的**服务端公钥**回填到闲鱼侧（或测试连接自动获取）；
+4. 闲鱼侧「测试连接」通过后，像普通卡密组一样在自动发货规则/货源库中选择即可。
+
+接口使用 RSA-2048 + SHA-256 非对称签名、时间戳 + nonce 防重放、`clientOrderId` 幂等提卡；可选 RSA-OAEP + AES-256-GCM 载荷加密。完整协议与排障见 [docs/acg-faka-integration.md](docs/acg-faka-integration.md)。
+
+> 升级到本功能时需要执行 automation-service 迁移 `V1.35__create_acg_faka_source.sql`（已登记在 `db/migrations-manifest.json`），否则“保存发卡网货源”会因缺少 `acg_faka_source` 表失败。
 
 ## 🔐 生产部署
 

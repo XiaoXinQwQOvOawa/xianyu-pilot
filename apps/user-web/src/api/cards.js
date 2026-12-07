@@ -75,3 +75,29 @@ export function validateCardImport(data) {
 export function getCardAlerts() {
   return request({ url: '/cards/alerts', method: 'get' })
 }
+
+// ─── ACG-Faka 发卡网外部货源 ───
+// 后端由 Java 网关透传到 Python /api/acg-faka/*；私钥只保存在服务端，不会回传。
+export function getAcgFakaSource(groupId) {
+  return request({ url: '/acg-faka/source/get', method: 'post', data: { groupId } })
+}
+
+export function saveAcgFakaSource(data) {
+  return request({ url: '/acg-faka/source/save', method: 'post', data })
+}
+
+export function deleteAcgFakaSource(groupId) {
+  return request({ url: '/acg-faka/source/delete', method: 'post', data: { groupId } })
+}
+
+export function testAcgFakaSource(groupId) {
+  return request({ url: '/acg-faka/test', method: 'post', data: { groupId } })
+}
+
+export function syncAcgFakaStock(groupId) {
+  return request({ url: '/acg-faka/stock', method: 'post', data: { groupId } })
+}
+
+export function getAcgFakaCommodities(groupId) {
+  return request({ url: '/acg-faka/commodities', method: 'post', data: { groupId } })
+}

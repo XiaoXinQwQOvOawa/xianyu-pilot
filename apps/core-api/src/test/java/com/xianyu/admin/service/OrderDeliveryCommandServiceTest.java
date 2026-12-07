@@ -47,11 +47,15 @@ class OrderDeliveryCommandServiceTest {
     @Mock
     private CardService cardService;
 
+    @Mock
+    private AcgFakaDeliveryService acgFakaDeliveryService;
+
     private OrderDeliveryCommandService service;
 
     @BeforeEach
     void setUp() {
-        service = new OrderDeliveryCommandService(orderMapper, jdbcTemplate, automationClient, deliveryExecutionService, cardService);
+        service = new OrderDeliveryCommandService(orderMapper, jdbcTemplate, automationClient,
+                deliveryExecutionService, cardService, acgFakaDeliveryService);
     }
 
     @Test

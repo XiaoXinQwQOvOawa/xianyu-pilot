@@ -2084,6 +2084,61 @@ public class AutomationProxyController {
         return Result.ok(automationClient.postInternalForObject("/api/kami/stock/import", body));
     }
 
+    // ==================== ACG-Faka 发卡网外部卡密组 ====================
+    // 透传到 Python automation-service 的 /api/acg-faka/*
+    // Python 业务失败时返回 code!=200，这里保留原始 msg，避免被降级成通用错误。
+
+    @PostMapping("/acg-faka/source/get")
+    public Result<Object> acgFakaSourceGet(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/source/get", body);
+    }
+
+    @PostMapping("/acg-faka/source/save")
+    public Result<Object> acgFakaSourceSave(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/source/save", body);
+    }
+
+    @PostMapping("/acg-faka/source/delete")
+    public Result<Object> acgFakaSourceDelete(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/source/delete", body);
+    }
+
+    @PostMapping("/acg-faka/test")
+    public Result<Object> acgFakaTest(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/test", body);
+    }
+
+    @PostMapping("/acg-faka/stock")
+    public Result<Object> acgFakaStock(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/stock", body);
+    }
+
+    @PostMapping("/acg-faka/commodities")
+    public Result<Object> acgFakaCommodities(@RequestBody(required = false) Map<String, Object> body) {
+        return acgFakaProxy("/api/acg-faka/commodities", body);
+    }
+
+    private Result<Object> acgFakaProxy(String path, Map<String, Object> body) {
+        Map<String, Object> payload = body == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(body);
+        injectTenantId(payload);
+        Map<String, Object> raw = automationClient.postInternal(path, payload);
+        int code = 200;
+        Object codeObj = raw.get("code");
+        if (codeObj != null) {
+            try {
+                code = Integer.parseInt(String.valueOf(codeObj));
+            } catch (NumberFormatException ignored) {
+                code = 200;
+            }
+        }
+        if (code != 200 && code != 0) {
+            String msg = raw.get("msg") == null ? "发卡网对接失败" : String.valueOf(raw.get("msg"));
+            // 401/403 对前端按业务拒绝处理，避免触发重新登录
+            throw new BizException(code == 401 || code == 403 ? 409 : code, msg);
+        }
+        return Result.ok(raw.get("data"));
+    }
+
     // ==================== 自定义发货API / 自动发货 ====================
     // 透传到 Python automation-service 的 /api/autoDelivery/*
 

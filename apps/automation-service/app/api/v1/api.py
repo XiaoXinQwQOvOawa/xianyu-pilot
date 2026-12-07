@@ -23,6 +23,7 @@ from .routes import default_reply as default_reply_module
 from .routes import blacklist as blacklist_module
 from .routes import delivery_block_rule as delivery_block_rule_module
 from .routes import refund_cancel as refund_cancel_module
+from .routes import acg_faka as acg_faka_module
 
 from fastapi import APIRouter
 
@@ -81,3 +82,4 @@ api_router.include_router(default_reply_module.router, tags=["defaultReply"])
 api_router.include_router(blacklist_module.router, tags=["blacklist"])
 api_router.include_router(delivery_block_rule_module.router, tags=["deliveryBlockRule"])
 api_router.include_router(refund_cancel_module.router, tags=["refundCancel"])
+api_router.include_router(acg_faka_module.router, tags=["acgFaka"])

@@ -67,6 +67,7 @@ class DeliveryExecutionServiceKamiDeliveryTest {
     @Mock private UserNotificationService userNotificationService;
     @Mock private DeliveryGoodsConfigService goodsConfigService;
     @Mock private DeliveryStatementCheckService statementCheckService;
+    @Mock private AcgFakaDeliveryService acgFakaDeliveryService;
     @Mock private PlatformTransactionManager transactionManager;
 
     private DeliveryExecutionService service;
@@ -96,6 +97,7 @@ class DeliveryExecutionServiceKamiDeliveryTest {
                 userNotificationService,
                 goodsConfigService,
                 statementCheckService,
+                acgFakaDeliveryService,
                 transactionManager
         );
     }

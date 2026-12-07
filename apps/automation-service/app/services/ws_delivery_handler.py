@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.database import async_session
 from .ws_client import ws_manager
+from . import acg_faka as acg_faka_service
 
 logger = logging.getLogger(__name__)
 
@@ -2321,6 +2322,42 @@ async def _execute_kami_delivery(
         return
     pre_confirmed = pre_resolved_order_id is not None
 
+    # 外部发卡网货源：认领/发送/确认走独立流程，远程卡密不写入本地 card_item。
+    # 绑定关系存放在 acg_faka_source（tenant_id + card_group_id 唯一）。
+    if card_group_id:
+        external_source = None
+        try:
+            external_source = await acg_faka_service.load_source(
+                db, tenant_id, card_group_id, require_enabled=False,
+            )
+        except Exception as source_err:
+            logger.warning(
+                "读取发卡网货源配置失败 tenantId=%d groupId=%s errorType=%s",
+                tenant_id, card_group_id, type(source_err).__name__,
+            )
+        if external_source:
+            try:
+                await _execute_acg_faka_delivery(
+                    db=db,
+                    tenant_id=tenant_id,
+                    account_id=account_id,
+                    order_id=order_id,
+                    s_id=s_id,
+                    pnm_id=pnm_id,
+                    buyer_user_id=buyer_user_id,
+                    buyer_user_name=buyer_user_name,
+                    xy_goods_id=xy_goods_id,
+                    buy_quantity=buy_quantity,
+                    rule=rule,
+                    card_group_id=card_group_id,
+                    trigger_source=trigger_source,
+                    pre_confirmed=pre_confirmed,
+                    pre_resolved_order_id=pre_resolved_order_id,
+                )
+            finally:
+                _delivery_in_flight.discard(in_flight_key)
+            return
+
     # Step 0: 自愈机制 - 回收历史遗留的孤儿卡密
     # 背景：旧版本 _execute_kami_delivery 在认领后（status=1）若发送/确认等步骤异常或容器重启，
     # 可能未触发 _safe_rollback_cards_by_ids，导致卡密永久卡在 status=1 状态。
@@ -2678,6 +2715,250 @@ async def _execute_kami_delivery(
 
     # 清理内存级去重标记
     _delivery_in_flight.discard(in_flight_key)
+
+
+def _acg_faka_failure_reason(error: Exception) -> str:
+    """把发卡网对接异常翻译成买家/卖家能理解的中文。"""
+    if isinstance(error, acg_faka_service.AcgFakaError):
+        mapping = {
+            "stock_insufficient": "发卡网库存不足，请及时补充库存",
+            "stock_conflict": "发卡网卡密正被其他订单占用，请稍后重试",
+            "source_not_found": "该卡密组未绑定可用的发卡网货源",
+            "source_disabled": "该卡密组绑定的发卡网货源已停用",
+            "connect_failed": "无法连接发卡网，系统将自动重试",
+            "timeout": "发卡网接口超时，系统将自动重试",
+            "http_failed": "发卡网接口暂时不可用，系统将自动重试",
+            "http_status_error": "发卡网插件路由不可用，请检查站点地址与伪静态",
+            "http_redirect": "发卡网接口发生重定向，请检查站点地址/HTTPS/伪静态",
+            "invalid_json_html": "发卡网返回了 HTML 页面，请检查插件是否启用与路由配置",
+            "invalid_json": "发卡网响应格式异常，请检查插件版本与站点伪静态",
+            "response_too_large": "发卡网响应过大，已拒绝处理",
+            "signature_invalid": "发卡网鉴权失败，请检查插件客户端公钥",
+            "response_signature_invalid": "发卡网响应签名校验失败，请检查服务端公钥",
+            "response_signature_missing": "发卡网响应缺少签名，请检查插件服务端密钥",
+            "client_key_missing": "发卡网插件尚未配置客户端公钥",
+            "client_key_invalid": "发卡网客户端私钥无效，请重新生成密钥",
+            "client_key_decrypt_failed": "发卡网客户端私钥解密失败，请检查加密密钥或重新生成密钥",
+            "server_key_missing": "尚未配置发卡网服务端公钥",
+            "server_key_invalid": "发卡网服务端公钥无效",
+            "key_id_mismatch": "发卡网 Key ID 不匹配",
+            "commodity_not_allowed": "该商品未在发卡网插件白名单中",
+            "commodity_not_card_delivery": "发卡网商品不是卡密发货方式",
+            "commodity_not_found": "发卡网商品不存在",
+            "claims_disabled": "发卡网提卡功能已关闭",
+            "plugin_disabled": "发卡网对接插件未启用",
+            "encryption_required": "发卡网插件要求加密载荷，请开启货源配置中的载荷加密",
+            "response_decrypt_failed": "发卡网响应解密失败，请检查加密配置",
+        }
+        return mapping.get(error.error_key, error.message or "发卡网提卡失败")
+    return "发卡网接口暂时不可用，系统将自动重试"
+
+
+async def _execute_acg_faka_delivery(
+    db: AsyncSession,
+    tenant_id: int,
+    account_id: int,
+    order_id: str,
+    s_id: str,
+    pnm_id: str,
+    buyer_user_id: str,
+    buyer_user_name: str,
+    xy_goods_id: str,
+    buy_quantity: int,
+    rule: dict,
+    card_group_id: int,
+    trigger_source: str,
+    pre_confirmed: bool = False,
+    pre_resolved_order_id: Optional[str] = None,
+) -> None:
+    """执行外部发卡网货源发货。
+
+    与本地卡密发货共用入口去重/黑名单/拦截规则/先确认发货等前置步骤；
+    提卡、发送、记录、确认在这里完成，远程卡密不落到本地 card_item。
+    """
+    rule_id = rule.get("id") if isinstance(rule, dict) else None
+    delivery_timing = (rule.get("delivery_timing") if isinstance(rule, dict) else None) or DELIVERY_TIMING_AFTER_PAYMENT
+    client_order_id = acg_faka_service.build_delivery_client_order_id(
+        tenant_id, account_id, order_id, s_id, xy_goods_id, card_group_id,
+    )
+
+    claim: dict = {}
+    claim_id = 0
+    try:
+        claim = await acg_faka_service.claim_for_delivery(
+            db,
+            tenant_id,
+            card_group_id,
+            client_order_id,
+            max(1, int(buy_quantity)),
+            order_ref=str(order_id or ""),
+        )
+        claim_id = int(claim.get("claimId") or 0)
+    except Exception as claim_error:
+        fail_reason = _acg_faka_failure_reason(claim_error)
+        logger.warning(
+            "发卡网提卡失败 tenantId=%d accountId=%d orderId=%s groupId=%s errorType=%s reason=%s",
+            tenant_id, account_id, order_id, card_group_id, type(claim_error).__name__, fail_reason,
+        )
+        await _safe_insert_delivery_record(
+            db, tenant_id, account_id, order_id, s_id, pnm_id,
+            buyer_user_id, buyer_user_name, xy_goods_id, buy_quantity,
+            rule_id=rule_id, delivery_type=MODE_KAMI,
+            content=None, status=3, fail_reason=fail_reason,
+            trigger_source=trigger_source,
+            delivery_mode=MODE_KAMI,
+            delivery_timing=delivery_timing,
+        )
+        await _notify_realtime_delivery_failure(
+            db=db, tenant_id=tenant_id, account_id=account_id,
+            order_id=order_id, xy_goods_id=xy_goods_id,
+            fail_reason=fail_reason,
+        )
+        return
+
+    cards = [card for card in (claim.get("cards") or []) if isinstance(card, dict)]
+    secrets = [str(card.get("secret") or "") for card in cards]
+    secrets = [secret for secret in secrets if secret]
+    if not secrets:
+        await acg_faka_service.release_for_delivery(
+            db, tenant_id, card_group_id, claim_id=claim_id, client_order_id=client_order_id,
+        )
+        fail_reason = "发卡网返回的卡密内容为空，已自动释放"
+        await _safe_insert_delivery_record(
+            db, tenant_id, account_id, order_id, s_id, pnm_id,
+            buyer_user_id, buyer_user_name, xy_goods_id, buy_quantity,
+            rule_id=rule_id, delivery_type=MODE_KAMI,
+            content=None, status=3, fail_reason=fail_reason,
+            trigger_source=trigger_source,
+            delivery_mode=MODE_KAMI,
+            delivery_timing=delivery_timing,
+        )
+        await _notify_realtime_delivery_failure(
+            db=db, tenant_id=tenant_id, account_id=account_id,
+            order_id=order_id, xy_goods_id=xy_goods_id,
+            fail_reason=fail_reason,
+        )
+        return
+
+    kami_template = (rule.get("kami_delivery_template") if isinstance(rule, dict) else None) or "{kmKey}"
+    combined_content = "\n---\n".join(kami_template.replace("{kmKey}", secret) for secret in secrets)
+
+    send_ok = False
+    fail_reason = None
+    try:
+        send_ok, is_transient_error = await _send_delivery_message(
+            account_id, s_id, buyer_user_id, combined_content,
+        )
+        if not send_ok:
+            fail_reason = (
+                "买家会话连接暂时不可用，系统将自动重试"
+                if is_transient_error
+                else "无法向买家发送卡密消息，请检查账号登录状态"
+            )
+    except Exception as send_error:
+        logger.error(
+            "发卡网卡密发送异常 accountId=%d orderId=%s errorType=%s",
+            account_id, order_id, type(send_error).__name__,
+        )
+        fail_reason = "发送卡密消息时出现异常，系统将自动重试"
+
+    if send_ok:
+        # 卡密已经发给买家，finalize 失败只记录，绝不回滚
+        await acg_faka_service.finalize_for_delivery(
+            db, tenant_id, card_group_id, claim_id=claim_id, client_order_id=client_order_id,
+        )
+    else:
+        await acg_faka_service.release_for_delivery(
+            db, tenant_id, card_group_id, claim_id=claim_id, client_order_id=client_order_id,
+        )
+
+    record_status = 2 if send_ok else 3
+    if send_ok and not order_id:
+        record_status = 1
+    await _safe_insert_delivery_record(
+        db, tenant_id, account_id, order_id, s_id, pnm_id,
+        buyer_user_id, buyer_user_name, xy_goods_id, buy_quantity,
+        rule_id=rule_id, delivery_type=MODE_KAMI,
+        content=combined_content if send_ok else None,
+        status=record_status,
+        fail_reason=fail_reason,
+        trigger_source=trigger_source,
+        delivery_mode=MODE_KAMI,
+        delivery_timing=delivery_timing,
+    )
+
+    if send_ok and not pre_confirmed:
+        resolved_order_id = await _resolve_order_id_for_confirm(
+            db, tenant_id, account_id, order_id, xy_goods_id, buyer_user_id,
+        )
+        if not resolved_order_id:
+            logger.info(
+                "发卡网卡密已发送但 order_id 为空且本地反查无果，跳过 confirm_shipment: tenantId=%d accountId=%d xyGoodsId=%s buyer=%s",
+                tenant_id, account_id, xy_goods_id, buyer_user_id,
+            )
+        else:
+            try:
+                is_bargain = await _detect_bargain_from_message_or_db(
+                    db, account_id, resolved_order_id, xy_goods_id, buyer_user_id, rule,
+                )
+                confirm_result = await _auto_confirm_shipment(
+                    tenant_id, account_id, resolved_order_id,
+                    is_bargain=is_bargain,
+                    xy_goods_id=xy_goods_id,
+                    buyer_user_id=buyer_user_id,
+                )
+                if confirm_result and confirm_result.get("success"):
+                    await db.execute(
+                        text("""
+                            UPDATE xianyu_trade_order
+                            SET order_status = 3, ship_time = NOW(), updated_time = NOW()
+                            WHERE tenant_id = :tenant_id
+                              AND external_order_id = :external_order_id
+                              AND deleted = 0
+                        """),
+                        {"tenant_id": tenant_id, "external_order_id": resolved_order_id},
+                    )
+                    if not order_id:
+                        await db.execute(
+                            text("""
+                                UPDATE delivery_record
+                                SET order_id = :order_id, status = 2, updated_time = NOW()
+                                WHERE tenant_id = :tenant_id
+                                  AND account_id = :account_id
+                                  AND deleted = 0
+                                  AND (order_id IS NULL OR order_id = '')
+                                  AND delivery_timing = :delivery_timing
+                                  AND REPLACE(JSON_UNQUOTE(JSON_EXTRACT(receiver_info, '$.sid')), '@goofish', '') = REPLACE(:sid, '@goofish', '')
+                                  AND REPLACE(JSON_UNQUOTE(JSON_EXTRACT(receiver_info, '$.buyerUserId')), '@goofish', '') = REPLACE(:buyer_user_id, '@goofish', '')
+                                  AND JSON_UNQUOTE(JSON_EXTRACT(receiver_info, '$.xyGoodsId')) = :xy_goods_id
+                            """),
+                            {
+                                "tenant_id": tenant_id,
+                                "account_id": account_id,
+                                "order_id": resolved_order_id,
+                                "delivery_timing": delivery_timing,
+                                "sid": s_id,
+                                "buyer_user_id": buyer_user_id,
+                                "xy_goods_id": xy_goods_id,
+                            },
+                        )
+                else:
+                    logger.warning(
+                        "发卡网卡密发货确认失败，本地订单状态保持不变: tenantId=%d accountId=%d orderId=%s error=%s",
+                        tenant_id, account_id, resolved_order_id,
+                        confirm_result.get("error", "UNKNOWN") if confirm_result else "CAPABILITY_UNAVAILABLE",
+                    )
+            except Exception as confirm_error:
+                logger.error(
+                    "发卡网卡密确认发货流程异常 tenantId=%d orderId=%s errorType=%s",
+                    tenant_id, resolved_order_id, type(confirm_error).__name__,
+                )
+
+    if send_ok and pre_confirmed and pre_resolved_order_id:
+        await _backfill_delivery_record_order_id(
+            db, tenant_id, account_id,
+            pre_resolved_order_id, s_id, buyer_user_id, xy_goods_id,
+        )
 
 
 async def _safe_insert_delivery_record(

@@ -27,18 +27,21 @@ public class OrderDeliveryCommandService {
     private final AutomationClient automationClient;
     private final DeliveryExecutionService deliveryExecutionService;
     private final CardService cardService;
+    private final AcgFakaDeliveryService acgFakaDeliveryService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OrderDeliveryCommandService(XianyuTradeOrderMapper orderMapper,
                                        JdbcTemplate jdbcTemplate,
                                        AutomationClient automationClient,
                                        DeliveryExecutionService deliveryExecutionService,
-                                       CardService cardService) {
+                                       CardService cardService,
+                                       AcgFakaDeliveryService acgFakaDeliveryService) {
         this.orderMapper = orderMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.automationClient = automationClient;
         this.deliveryExecutionService = deliveryExecutionService;
         this.cardService = cardService;
+        this.acgFakaDeliveryService = acgFakaDeliveryService;
     }
 
     @Transactional
@@ -53,6 +56,9 @@ public class OrderDeliveryCommandService {
         String deliveryContent = request.getDeliveryContent();
         Long claimedCardItemId = null;
         Long claimedCardGroupId = null;
+        boolean externalCardClaim = false;
+        String externalClientOrderId = null;
+        long externalClaimId = 0L;
 
         if (sourceId != null) {
             // === 从货源库发货 ===
@@ -70,12 +76,39 @@ public class OrderDeliveryCommandService {
                     throw new BizException(400, "该货源未绑定卡密组，无法进行卡密发货");
                 }
                 claimedCardGroupId = cardGroupId;
-                CardItem claimed = cardService.claimUnusedCard(tenantId, cardGroupId, orderId);
-                claimedCardItemId = claimed.getId();
+                CardItem claimed;
+                if (acgFakaDeliveryService.isExternalGroup(tenantId, cardGroupId)) {
+                    // 外部发卡网货源：走 Python 内部幂等提卡
+                    externalCardClaim = true;
+                    externalClientOrderId = acgFakaDeliveryService.manualClientOrderId(orderId, cardGroupId);
+                    AcgFakaDeliveryService.Claim external = null;
+                    try {
+                        external = acgFakaDeliveryService.claim(
+                                tenantId, cardGroupId, externalClientOrderId, 1, orderId, null);
+                    } catch (RuntimeException e) {
+                        // 提卡调用异常时尝试归还，避免超时/响应丢失把卡密锁死
+                        acgFakaDeliveryService.releaseClaim(tenantId, cardGroupId, externalClientOrderId);
+                        throw e;
+                    }
+                    if (external == null) {
+                        acgFakaDeliveryService.releaseClaim(tenantId, cardGroupId, externalClientOrderId);
+                        throw new BizException(503, "发卡网提卡接口返回为空");
+                    }
+                    externalClaimId = external.claimId();
+                    claimed = new CardItem();
+                    claimed.setCardContent(external.content());
+                } else {
+                    claimed = cardService.claimUnusedCard(tenantId, cardGroupId, orderId);
+                    claimedCardItemId = claimed.getId();
+                }
                 deliveryContent = resolveCardContent(source, claimed);
                 if (deliveryContent == null || deliveryContent.isBlank()) {
                     // 卡密内容为空，释放认领并报错
-                    cardService.releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                    if (externalCardClaim) {
+                        acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                    } else {
+                        cardService.releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                    }
                     throw new BizException(409, "认领的卡密内容为空，请检查卡密仓库数据完整性");
                 }
             } else {
@@ -95,43 +128,66 @@ public class OrderDeliveryCommandService {
             }
         }
 
-        jdbcTemplate.update(
-                "INSERT INTO delivery_record(tenant_id, account_id, order_id, delivery_timing, delivery_mode, delivery_method, " +
-                        "delivery_content, content, quantity_requested, quantity_sent, status, delivery_status, retry_count, card_item_id, created_time, updated_time, deleted) " +
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,NOW(),NOW(),0)",
-                tenantId,
-                order.getAccountId(),
-                orderId,
-                request.getDeliveryTiming(),
-                deliveryMode,
-                "manual_" + deliveryMode,
-                deliveryContent,
-                deliveryContent,
-                requestedQuantity,
-                0,
-                0,
-                "pending",
-                claimedCardItemId
-        );
-
-        Long recordId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        if (recordId == null) {
-            throw new BizException(500, "manual delivery record was not created");
+        Long recordId;
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO delivery_record(tenant_id, account_id, order_id, delivery_timing, delivery_mode, delivery_method, " +
+                            "delivery_content, content, quantity_requested, quantity_sent, status, delivery_status, retry_count, card_item_id, created_time, updated_time, deleted) " +
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,NOW(),NOW(),0)",
+                    tenantId,
+                    order.getAccountId(),
+                    orderId,
+                    request.getDeliveryTiming(),
+                    deliveryMode,
+                    "manual_" + deliveryMode,
+                    deliveryContent,
+                    deliveryContent,
+                    requestedQuantity,
+                    0,
+                    0,
+                    "pending",
+                    claimedCardItemId
+            );
+            recordId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+            if (recordId == null) {
+                throw new BizException(500, "manual delivery record was not created");
+            }
+        } catch (RuntimeException e) {
+            if (externalCardClaim) {
+                acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+            }
+            throw e;
         }
 
         // 执行发货（executeDelivery 走「补发识别」路径直接重发 delivery_content，不重复认领卡密）
-        deliveryExecutionService.retryDelivery(recordId, tenantId);
+        try {
+            deliveryExecutionService.retryDelivery(recordId, tenantId);
+        } catch (RuntimeException e) {
+            if (externalCardClaim) {
+                Integer failedStatus = queryRecordStatus(recordId, tenantId);
+                if (failedStatus == null) {
+                    // 发货记录状态未知时保留 claim，宁可让卡密暂时占用也不要重复卖卡
+                    log.warn("发卡网发货状态未知，保留提卡记录待人工核对 recordId={}", recordId);
+                } else if (failedStatus == 2) {
+                    acgFakaDeliveryService.finalizeClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                } else {
+                    acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                }
+            }
+            throw e;
+        }
 
         // 发货后处理卡密状态
-        if (claimedCardItemId != null && claimedCardGroupId != null) {
-            Integer status = null;
-            try {
-                status = jdbcTemplate.queryForObject(
-                        "SELECT status FROM delivery_record WHERE id=? AND tenant_id=?",
-                        Integer.class, recordId, tenantId);
-            } catch (Exception e) {
-                log.warn("查询发货记录状态失败 recordId={}, errorType={}", recordId, e.getClass().getSimpleName());
+        Integer status = queryRecordStatus(recordId, tenantId);
+        if (externalCardClaim && claimedCardGroupId != null) {
+            if (status == null) {
+                log.warn("发卡网发货状态未知，保留提卡记录待人工核对 recordId={}", recordId);
+            } else if (status == 2) {
+                acgFakaDeliveryService.finalizeClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+            } else {
+                acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
             }
+        } else if (claimedCardItemId != null && claimedCardGroupId != null) {
             if (status != null && status == 2) {
                 // 发货成功：标记卡密为已使用
                 cardService.markCardUsed(tenantId, claimedCardGroupId, claimedCardItemId, orderId);
@@ -142,6 +198,17 @@ public class OrderDeliveryCommandService {
                 // 用户可在卡密仓库手动重置。
                 cardService.releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
             }
+        }
+    }
+
+    private Integer queryRecordStatus(Long recordId, Long tenantId) {
+        try {
+            return jdbcTemplate.queryForObject(
+                    "SELECT status FROM delivery_record WHERE id=? AND tenant_id=?",
+                    Integer.class, recordId, tenantId);
+        } catch (Exception e) {
+            log.warn("查询发货记录状态失败 recordId={}, errorType={}", recordId, e.getClass().getSimpleName());
+            return null;
         }
     }
 

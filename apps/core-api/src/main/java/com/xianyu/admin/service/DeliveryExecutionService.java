@@ -44,6 +44,7 @@ public class DeliveryExecutionService {
     private final UserNotificationService userNotificationService;
     private final DeliveryGoodsConfigService goodsConfigService;
     private final DeliveryStatementCheckService statementCheckService;
+    private final AcgFakaDeliveryService acgFakaDeliveryService;
     private final TransactionTemplate transactionTemplate;
 
     public DeliveryExecutionService(JdbcTemplate jdbcTemplate,
@@ -57,6 +58,7 @@ public class DeliveryExecutionService {
                                     UserNotificationService userNotificationService,
                                     DeliveryGoodsConfigService goodsConfigService,
                                     DeliveryStatementCheckService statementCheckService,
+                                    AcgFakaDeliveryService acgFakaDeliveryService,
                                     PlatformTransactionManager transactionManager) {
         this.jdbcTemplate = jdbcTemplate;
         this.automationClient = automationClient;
@@ -69,6 +71,7 @@ public class DeliveryExecutionService {
         this.userNotificationService = userNotificationService;
         this.goodsConfigService = goodsConfigService;
         this.statementCheckService = statementCheckService;
+        this.acgFakaDeliveryService = acgFakaDeliveryService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         // 事务超时：发货流程内含 HTTP 调用（最长 60s），设置 90s 超时防止长事务耗尽连接池
         this.transactionTemplate.setTimeout(90);
@@ -136,6 +139,9 @@ public class DeliveryExecutionService {
         Long claimedCardItemId = null;
         Long claimedCardGroupId = null;
         boolean cardConsumed = false;
+        boolean externalCardClaim = false;
+        String externalClientOrderId = null;
+        long externalClaimId = 0L;
 
         try {
             // 标记为执行中
@@ -294,9 +300,26 @@ public class DeliveryExecutionService {
                         throw new BizException(422, "卡密模式未绑定有效的卡密分组，请在商品发货配置中绑定卡密分组");
                     }
                     claimedCardGroupId = cardGroupId;
-                    CardItem claimed = claimCard(tenantId, cardGroupId, orderId);
-                    if (claimed == null) {
-                        throw new BizException(409, "卡密库存不足，请及时补充库存后系统将自动重试");
+                    CardItem claimed;
+                    if (acgFakaDeliveryService.isExternalGroup(tenantId, cardGroupId)) {
+                        // 外部发卡网卡密组：通过 Python 内部接口幂等提卡，不写本地 card_item
+                        externalCardClaim = true;
+                        externalClientOrderId = acgFakaDeliveryService.autoClientOrderId(recordId);
+                        AcgFakaDeliveryService.Claim external = acgFakaDeliveryService.claim(
+                                tenantId, cardGroupId, externalClientOrderId, 1, orderId, recordId);
+                        if (external == null) {
+                            throw new BizException(503, "发卡网提卡接口返回为空");
+                        }
+                        externalClaimId = external.claimId();
+                        claimed = new CardItem();
+                        claimed.setCardContent(external.content());
+                        log.info("发卡网外部卡密认领成功 recordId={} groupId={} claimId={} reused={}",
+                                recordId, cardGroupId, external.claimId(), external.reused());
+                    } else {
+                        claimed = claimCard(tenantId, cardGroupId, orderId);
+                        if (claimed == null) {
+                            throw new BizException(409, "卡密库存不足，请及时补充库存后系统将自动重试");
+                        }
                     }
                     claimedCardItemId = claimed.getId();
                     cardContent = claimed.getCardContent();
@@ -304,9 +327,15 @@ public class DeliveryExecutionService {
                     String raw = claimed.getCardContent();
                     if (raw == null || raw.isBlank()) {
                         // 卡密内容为空：回滚认领并报错，避免发送无效卡密
-                        releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                        if (externalCardClaim) {
+                            acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                        } else {
+                            releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                        }
                         claimedCardItemId = null;
-                        throw new BizException(409, "认领的卡密内容为空，请检查卡密仓库数据完整性");
+                        throw new BizException(409, externalCardClaim
+                                ? "发卡网返回的卡密内容为空，已自动释放"
+                                : "认领的卡密内容为空，请检查卡密仓库数据完整性");
                     }
                     try {
                         String[] parts = raw.split("----", 2);
@@ -319,7 +348,11 @@ public class DeliveryExecutionService {
                         cardCode = raw;
                         // 校验解析后的卡号非空（避免 ----密码 这种异常格式）
                         if (cardNumber.isEmpty() && cardPassword.isEmpty()) {
-                            releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                            if (externalCardClaim) {
+                                acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                            } else {
+                                releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                            }
                             claimedCardItemId = null;
                             throw new BizException(409, "卡密格式异常（卡号和密码均为空），请检查卡密数据");
                         }
@@ -327,7 +360,11 @@ public class DeliveryExecutionService {
                         throw e;
                     } catch (Exception e) {
                         log.error("解析卡密内容异常 tenantId={} cardItemId={} error={}", tenantId, claimedCardItemId, e.getMessage());
-                        releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                        if (externalCardClaim) {
+                            acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                        } else {
+                            releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                        }
                         claimedCardItemId = null;
                         throw new BizException(409, "卡密内容解析失败，请检查卡密数据格式");
                     }
@@ -404,7 +441,11 @@ public class DeliveryExecutionService {
             // 然后 retryFailedDeliveries 60s 后重置为 status=0，再次认领新卡密 → 重复发送。
             // 修复：消息发送成功即表示买家已收到卡密，delivery_record 必须标记为成功。
             // 卡密标记为已使用（仅首次发货时，补发不重复标记）
-            if (!isRedeliveryWithContent && claimedCardItemId != null && claimedCardGroupId != null) {
+            if (!isRedeliveryWithContent && externalCardClaim && claimedCardGroupId != null && externalClientOrderId != null) {
+                // 外部发卡网卡密：发送成功后 finalize，禁止后续 release
+                acgFakaDeliveryService.finalizeClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                cardConsumed = true;
+            } else if (!isRedeliveryWithContent && claimedCardItemId != null && claimedCardGroupId != null) {
                 markCardUsed(tenantId, claimedCardGroupId, claimedCardItemId, orderId);
                 cardConsumed = true;
             }
@@ -464,8 +505,12 @@ public class DeliveryExecutionService {
 
             log.info("发货成功 recordId={}, orderId={}, mode={}, timing={}", recordId, orderId, mode, timing);
         } catch (Exception e) {
-            if (!cardConsumed && claimedCardItemId != null && claimedCardGroupId != null) {
-                releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+            if (!cardConsumed) {
+                if (externalCardClaim && claimedCardGroupId != null && externalClientOrderId != null) {
+                    acgFakaDeliveryService.releaseClaim(tenantId, claimedCardGroupId, externalClaimId, externalClientOrderId);
+                } else if (claimedCardItemId != null && claimedCardGroupId != null) {
+                    releaseClaimedCard(tenantId, claimedCardGroupId, claimedCardItemId);
+                }
             }
             throw e;
         }

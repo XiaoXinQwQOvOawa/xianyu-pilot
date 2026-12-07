@@ -147,6 +147,7 @@
             <div class="row-actions">
               <button class="link" @click="selectGroup(row.raw)">查看</button>
               <button class="link" @click="openEditDialog(row.raw)">编辑</button>
+              <button class="link" @click="openAcgDialog(row.raw)">发卡网</button>
               <button class="link" @click="exportGroup(row.raw)">导出</button>
               <button class="link danger-text" @click="removeGroup(row.raw.id)">删除</button>
             </div>
@@ -343,6 +344,88 @@
         </div>
       </div>
     </div>
+    <!-- ACG-Faka 发卡网对接 -->
+    <div v-if="acgDialogVisible" class="modal-overlay" @click.self="closeAcgDialog">
+      <div class="modal-content acg-modal">
+        <h3>发卡网对接 · {{ acgGroupName }}</h3>
+        <p class="acg-tip">
+          绑定的卡密组会作为“外部货源”参与自动发货：买家付款后从发卡网实时提卡，发送失败自动归还，发送成功自动确认。
+          建议使用专用空卡密组；绑定后该组不再认领本地卡密。
+        </p>
+        <div v-if="acgLoading" class="subtle" style="margin-bottom:12px;">正在读取发卡网货源配置...</div>
+        <div v-if="acgError" class="acg-alert">{{ acgError }}</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>货源名称</label>
+            <input v-model="acgForm.name" class="input" placeholder="例如：月卡VIP（发卡网）" />
+          </div>
+          <div class="form-row">
+            <label>站点地址 <span class="required">*</span></label>
+            <input v-model="acgForm.baseUrl" class="input" placeholder="https://faka.example.com" />
+            <span class="subtle count-hint">填站点根地址；部署在子目录时把子目录一起填上</span>
+          </div>
+          <div class="form-row">
+            <label>发卡网商品 ID <span class="required">*</span></label>
+            <div class="acg-inline">
+              <input v-model="acgForm.commodityId" class="input" inputmode="numeric" placeholder="commodity.id" />
+              <AppButton :loading="acgCommoditiesLoading" @click="loadAcgCommodities">获取商品</AppButton>
+            </div>
+            <select v-if="acgCommodities.length" v-model="acgForm.commodityId" class="input">
+              <option value="">选择商品</option>
+              <option v-for="item in acgCommodities" :key="item.id" :value="String(item.id)">
+                #{{ item.id }} {{ item.name }}（库存 {{ item.stock }}）
+              </option>
+            </select>
+            <span class="subtle count-hint">只会提“卡密发货”方式且插件白名单内的商品</span>
+          </div>
+          <div class="form-row">
+            <label>商品种类 race <span class="subtle">（可选）</span></label>
+            <input v-model="acgForm.race" class="input" placeholder="只提该种类的卡；留空=不限" />
+          </div>
+          <div class="form-row cw-full-row">
+            <label>SKU 过滤 <span class="subtle">（可选，JSON 对象）</span></label>
+            <textarea v-model="acgForm.skuText" class="input cw-textarea" rows="3" placeholder='例如 {"颜色":"红色"}'></textarea>
+          </div>
+          <div class="form-row">
+            <label>Key ID <span class="subtle">（可选）</span></label>
+            <input v-model="acgForm.keyId" class="input" placeholder="与插件 key_id 一致" />
+          </div>
+          <div class="form-row">
+            <label>请求超时（毫秒）</label>
+            <input v-model="acgForm.timeoutMs" class="input" inputmode="numeric" placeholder="15000" />
+          </div>
+          <div class="form-row acg-check-row">
+            <label class="acg-check"><input v-model="acgForm.encryptPayload" type="checkbox" /> 启用载荷加密（RSA-OAEP + AES-256-GCM）</label>
+            <label class="acg-check"><input v-model="acgForm.status" type="checkbox" /> 启用该外部货源</label>
+          </div>
+          <div class="form-row cw-full-row">
+            <label>服务端公钥 <span class="subtle">（用于校验响应签名，可测试连接自动获取）</span></label>
+            <textarea v-model="acgForm.serverPublicKey" class="input cw-textarea acg-pem" rows="5" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+          </div>
+        </div>
+        <div v-if="acgForm.bound && acgForm.clientPublicKey" class="acg-key-box">
+          <div class="acg-key-title">客户端公钥（复制到发卡网插件配置的“客户端公钥”）</div>
+          <textarea :value="acgForm.clientPublicKey" class="input cw-textarea acg-pem" rows="5" readonly></textarea>
+          <div class="acg-key-actions">
+            <AppButton @click="copyAcgClientKey">复制客户端公钥</AppButton>
+            <span class="subtle">插件保存后即可点击“测试连接”</span>
+          </div>
+        </div>
+        <div v-if="acgTestResult" class="acg-test-result">
+          <div><b>连接成功</b><span class="subtle"> · {{ acgTestResult.latencyMs ?? '-' }} ms · 插件 {{ acgTestResult.pluginVersion || '-' }}</span></div>
+          <div>远程库存：<b>{{ acgTestResult.stock ?? '-' }}</b> 张</div>
+          <div v-if="acgTestResult.requireEncryption" class="subtle">插件要求载荷加密，请勾选“启用载荷加密”后再保存。</div>
+        </div>
+        <div class="toolbar modal-toolbar acg-toolbar">
+          <AppButton @click="closeAcgDialog">关闭</AppButton>
+          <AppButton v-if="acgForm.bound" @click="deleteAcgSource" :loading="acgDeleting">解除绑定</AppButton>
+          <AppButton v-if="acgForm.bound" @click="rotateAcgKey" :loading="acgSaving">重新生成密钥</AppButton>
+          <AppButton v-if="acgForm.bound" @click="testAcgSource" :loading="acgTesting">测试连接</AppButton>
+          <AppButton v-if="acgForm.bound" @click="syncAcgStock" :loading="acgSyncing">同步库存</AppButton>
+          <AppButton type="primary" :loading="acgSaving" :disabled="acgLoading" @click="saveAcgSource()">保存</AppButton>
+        </div>
+      </div>
+    </div>
     </div>
   </div>
 </template>
@@ -369,7 +452,13 @@ import {
   markCardItemInvalid,
   getCardStockStats,
   getCardUsageRecords,
-  exportCardItems
+  exportCardItems,
+  getAcgFakaSource,
+  saveAcgFakaSource,
+  deleteAcgFakaSource,
+  testAcgFakaSource,
+  syncAcgFakaStock,
+  getAcgFakaCommodities
 } from '../api/cards.js'
 import { recordsOfOrThrow, totalOf, dateTime } from '../utils/apiData.js'
 
@@ -425,6 +514,34 @@ const editForm = reactive({
   cardKeys: '',
   remark: '',
   skuPropertyKey: ''
+})
+
+// ─── ACG-Faka 发卡网对接 ───
+const acgDialogVisible = ref(false)
+const acgGroup = ref(null)
+const acgLoading = ref(false)
+const acgSaving = ref(false)
+const acgTesting = ref(false)
+const acgSyncing = ref(false)
+const acgDeleting = ref(false)
+const acgCommoditiesLoading = ref(false)
+const acgError = ref('')
+const acgTestResult = ref(null)
+const acgCommodities = ref([])
+const acgGroupName = computed(() => acgGroup.value?.groupName || '卡密组')
+const acgForm = reactive({
+  bound: false,
+  name: '',
+  baseUrl: '',
+  commodityId: '',
+  race: '',
+  skuText: '',
+  keyId: '',
+  encryptPayload: false,
+  timeoutMs: 15000,
+  serverPublicKey: '',
+  clientPublicKey: '',
+  status: true
 })
 
 // ─── Card Type Labels ───
@@ -646,6 +763,261 @@ async function saveGroup() {
     error.value = e.message || '保存失败'
   } finally {
     saving.value = false
+  }
+}
+
+// ─── ACG-Faka 发卡网对接 ───
+function resetAcgForm() {
+  Object.assign(acgForm, {
+    bound: false,
+    name: '',
+    baseUrl: '',
+    commodityId: '',
+    race: '',
+    skuText: '',
+    keyId: '',
+    encryptPayload: false,
+    timeoutMs: 15000,
+    serverPublicKey: '',
+    clientPublicKey: '',
+    status: true
+  })
+}
+
+function fillAcgForm(source) {
+  if (!source) return
+  acgForm.bound = true
+  acgForm.name = source.name || ''
+  acgForm.baseUrl = source.baseUrl || ''
+  acgForm.commodityId = source.commodityId ? String(source.commodityId) : ''
+  acgForm.race = source.race || ''
+  acgForm.skuText = source.sku && Object.keys(source.sku).length
+    ? JSON.stringify(source.sku, null, 2)
+    : ''
+  acgForm.keyId = source.keyId || ''
+  acgForm.encryptPayload = Boolean(source.encryptPayload)
+  acgForm.timeoutMs = Number(source.timeoutMs) || 15000
+  acgForm.serverPublicKey = source.serverPublicKey || ''
+  acgForm.clientPublicKey = source.clientPublicKey || ''
+  acgForm.status = source.status !== 0
+}
+
+async function openAcgDialog(group) {
+  if (!groupsAvailable.value) return
+  acgGroup.value = group
+  acgDialogVisible.value = true
+  acgError.value = ''
+  acgTestResult.value = null
+  acgCommodities.value = []
+  resetAcgForm()
+  acgLoading.value = true
+  try {
+    const res = await getAcgFakaSource(group.id)
+    const source = res?.data?.source || null
+    if (source) fillAcgForm(source)
+    else acgForm.name = `${group.groupName || '卡密组'}（发卡网）`
+  } catch (e) {
+    acgError.value = e?.message || '读取发卡网货源配置失败'
+  } finally {
+    acgLoading.value = false
+  }
+}
+
+function closeAcgDialog() {
+  acgDialogVisible.value = false
+  acgGroup.value = null
+  acgLoading.value = false
+  acgError.value = ''
+  acgTestResult.value = null
+  acgCommodities.value = []
+}
+
+function parseAcgSku() {
+  const raw = acgForm.skuText.trim()
+  if (!raw) return {}
+  let value
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    throw new Error('SKU 过滤必须是合法 JSON 对象')
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('SKU 过滤必须是 JSON 对象')
+  }
+  const normalized = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (item !== null && typeof item === 'object') {
+      throw new Error('SKU 过滤的值必须是字符串或数字')
+    }
+    normalized[String(key)] = String(item)
+  }
+  return normalized
+}
+
+async function saveAcgSource(rotateKey = false) {
+  if (!acgGroup.value) return
+  acgError.value = ''
+  acgTestResult.value = null
+  const baseUrl = acgForm.baseUrl.trim()
+  if (!/^https?:\/\//i.test(baseUrl)) {
+    acgError.value = '站点地址必须以 http:// 或 https:// 开头'
+    return
+  }
+  const commodityId = Number(acgForm.commodityId)
+  if (!Number.isFinite(commodityId) || commodityId <= 0) {
+    acgError.value = '请填写正确的发卡网商品 ID'
+    return
+  }
+  let sku
+  try {
+    sku = parseAcgSku()
+  } catch (e) {
+    acgError.value = e.message
+    return
+  }
+  acgSaving.value = true
+  try {
+    const res = await saveAcgFakaSource({
+      groupId: acgGroup.value.id,
+      name: acgForm.name.trim(),
+      baseUrl,
+      commodityId,
+      race: acgForm.race.trim(),
+      sku,
+      keyId: acgForm.keyId.trim(),
+      encryptPayload: Boolean(acgForm.encryptPayload),
+      timeoutMs: Number(acgForm.timeoutMs) || 15000,
+      status: Boolean(acgForm.status),
+      serverPublicKey: acgForm.serverPublicKey.trim(),
+      rotateKey: Boolean(rotateKey)
+    })
+    const data = res?.data || {}
+    if (data.source) fillAcgForm(data.source)
+    else acgForm.bound = true
+    if (!acgForm.clientPublicKey && data.clientPublicKey) acgForm.clientPublicKey = data.clientPublicKey
+    success.value = '发卡网货源已保存；请把客户端公钥粘贴到发卡网插件配置后测试连接'
+    await load({ preserveNotice: true })
+  } catch (e) {
+    acgError.value = e?.message || '保存发卡网货源失败'
+  } finally {
+    acgSaving.value = false
+  }
+}
+
+async function rotateAcgKey() {
+  if (!acgGroup.value || !acgForm.bound) return
+  const confirmed = await confirmAction({
+    title: '重新生成发卡网客户端密钥？',
+    description: '旧客户端公钥会立即失效；生成后请把新的客户端公钥更新到发卡网插件配置，并重新测试连接。',
+    confirmText: '重新生成',
+    dangerous: true
+  })
+  if (!confirmed) return
+  await saveAcgSource(true)
+}
+
+async function loadAcgCommodities() {
+  if (!acgGroup.value) return
+  if (!acgForm.bound) {
+    acgError.value = '请先保存货源，再获取发卡网商品列表'
+    return
+  }
+  acgCommoditiesLoading.value = true
+  acgError.value = ''
+  try {
+    const res = await getAcgFakaCommodities(acgGroup.value.id)
+    acgCommodities.value = Array.isArray(res?.data?.records) ? res.data.records : []
+    if (!acgCommodities.value.length) acgError.value = '发卡网没有返回可用的卡密商品'
+  } catch (e) {
+    acgError.value = e?.message || '获取发卡网商品列表失败'
+  } finally {
+    acgCommoditiesLoading.value = false
+  }
+}
+
+async function testAcgSource() {
+  if (!acgGroup.value) return
+  acgTesting.value = true
+  acgError.value = ''
+  acgTestResult.value = null
+  try {
+    const res = await testAcgFakaSource(acgGroup.value.id)
+    const data = res?.data || {}
+    acgTestResult.value = data
+    if (data.serverPublicKey) acgForm.serverPublicKey = data.serverPublicKey
+    acgForm.bound = true
+    success.value = `发卡网连接成功，远程库存 ${data.stock ?? '-'} 张`
+    await load({ preserveNotice: true })
+  } catch (e) {
+    acgError.value = e?.message || '测试发卡网连接失败'
+  } finally {
+    acgTesting.value = false
+  }
+}
+
+async function syncAcgStock() {
+  if (!acgGroup.value) return
+  acgSyncing.value = true
+  acgError.value = ''
+  try {
+    const res = await syncAcgFakaStock(acgGroup.value.id)
+    const data = res?.data || {}
+    acgTestResult.value = { ...(acgTestResult.value || {}), stock: data.stock, latencyMs: null, pluginVersion: acgTestResult.value?.pluginVersion || '' }
+    success.value = `发卡网库存已同步：${data.stock ?? 0} 张`
+    await load({ preserveNotice: true })
+  } catch (e) {
+    acgError.value = e?.message || '同步发卡网库存失败'
+  } finally {
+    acgSyncing.value = false
+  }
+}
+
+async function deleteAcgSource() {
+  if (!acgGroup.value) return
+  const confirmed = await confirmAction({
+    title: '解除发卡网绑定？',
+    description: '解除后该卡密组恢复为普通本地卡密组；已提卡记录仍保留在发卡网侧。',
+    confirmText: '解除绑定',
+    dangerous: true
+  })
+  if (!confirmed) return
+  acgDeleting.value = true
+  acgError.value = ''
+  try {
+    await deleteAcgFakaSource(acgGroup.value.id)
+    resetAcgForm()
+    acgTestResult.value = null
+    success.value = '已解除发卡网绑定'
+    await load({ preserveNotice: true })
+  } catch (e) {
+    acgError.value = e?.message || '解除发卡网绑定失败'
+  } finally {
+    acgDeleting.value = false
+  }
+}
+
+async function copyAcgClientKey() {
+  const text = acgForm.clientPublicKey || ''
+  if (!text) {
+    acgError.value = '还没有生成客户端公钥，请先保存货源'
+    return
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      textarea.remove()
+    }
+    success.value = '客户端公钥已复制'
+  } catch {
+    acgError.value = '复制失败，请手动选择公钥文本复制'
   }
 }
 
@@ -1610,6 +1982,100 @@ select.cw-input {
 .text-success { color: #16bf78 !important; }
 .text-warning { color: #f59e0b !important; }
 .text-danger { color: #ef4444 !important; }
+
+/* ── 发卡网对接弹窗 ── */
+.acg-modal {
+  max-width: 760px;
+}
+.acg-tip {
+  margin: -8px 0 18px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+  background: #f6f9ff;
+  border: 1px solid #e3edff;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.acg-alert {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #b42318;
+  background: #fff1f0;
+  border: 1px solid #ffd6d2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.acg-inline {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.acg-inline .input {
+  flex: 1;
+  min-width: 0;
+}
+.acg-check-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 4px;
+}
+.acg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4a5b75;
+  font-weight: 600;
+  cursor: pointer;
+}
+.acg-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #0d6bff;
+}
+.acg-pem {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.acg-key-box {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f7fbff;
+  border: 1px solid #dbeafe;
+}
+.acg-key-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d4ed8;
+  margin-bottom: 8px;
+}
+.acg-key-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.acg-test-result {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.acg-toolbar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* ── 表单输入框统一焦点态 ── */
 :deep(.form-row input),
