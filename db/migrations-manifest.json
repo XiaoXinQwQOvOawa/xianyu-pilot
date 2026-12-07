@@ -1,0 +1,940 @@
+{
+  "formatVersion": 1,
+  "policy": {
+    "immutableAfterRelease": true,
+    "execution": "reviewed-maintenance-window-only",
+    "productionRuntimeSchemaMutation": false,
+    "rollback": "restore-or-forward-fix-only"
+  },
+  "databases": [
+    {
+      "id": "core_mysql",
+      "engine": "mysql",
+      "owner": "core-api",
+      "baselineVersion": "1.1",
+      "directory": "apps/core-api/src/main/resources/db/migration",
+      "requireContiguousVersions": true,
+      "migrations": [
+        {
+          "version": "1.1",
+          "description": "add goods synchronization fields for MySQL",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.1__add_goods_sync_fields_mysql.sql",
+          "sha256": "db3ec225ac1ee8c54d61a5cb7fc0fe42263bb74dd5c76746481606d04a0c364a",
+          "risk": "contract",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.2",
+          "description": "phase 2 reliability indexes",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.2__phase2_reliability_indexes.sql",
+          "sha256": "eae67f387c176cc70c86bda8642022fb9a83661ae992c504c71a5b2a84848f7a",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.3",
+          "description": "client error log",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.3__client_error_log.sql",
+          "sha256": "36f5ef83a4ff441a0f27a29e5fb94815dd47c896e48087fdff92a4202dcc08a1",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.4",
+          "description": "notification delivery log",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.4__notification_delivery_log.sql",
+          "sha256": "a6faa912cf20d8a80fb8c6099a37456c4ba9802ca33dd3c13ba03a48113060cb",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.5",
+          "description": "notification delivery detail fields",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.5__notification_delivery_log_detail.sql",
+          "sha256": "cc2780bb74473063e2c3bf03b44072daa4f08641856ded1282a2c171a37d3c93",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.6",
+          "description": "hot goods statistics",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.6__hot_goods_stat.sql",
+          "sha256": "0ad6a3de3dc8c268a6480cebb18bb57c68770957743b93c23fc38261287b6665",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.7",
+          "description": "auto delivery tables",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.7__auto_delivery_tables.sql",
+          "sha256": "2ab62d6e7a95d7984254763fe08cdf629a827c52fb954c5ae1be49f3bfd6d011",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.8",
+          "description": "opportunity image history",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.8__add_opportunity_image_history.sql",
+          "sha256": "3abcf41e3188f0aeea9111204731f4ae6fe4a53f7a195561d571cddad45ac109",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.9",
+          "description": "user publish address",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.9__add_user_publish_address.sql",
+          "sha256": "fb7f5b725532bfe856231d6705b67ca8db4149b51f2e8061bf7e96e710da2335",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.10",
+          "description": "open source bridge tables",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.10__open_source_bridge_tables.sql",
+          "sha256": "b2cef0b4e55db909a183d8c0786fa6e49ac3c52ce6e89bae1a4864cba481635c",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.11",
+          "description": "user frontend performance indexes",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.11__user_frontend_performance_indexes.sql",
+          "sha256": "28392a4995a2d743677fd72f368571dc63c8ef591eba7223d5bba93d154d108c",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.12",
+          "description": "China address dictionary",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.12__add_china_address_dict.sql",
+          "sha256": "7e5ec8cd20ca41ab6bd7536e34eac92f54dffaff25418686e53f60cccebc94f1",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.13",
+          "description": "immediate JWT revocation security versions",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.13__add_auth_security_versions.sql",
+          "sha256": "7fe79e235ed777cac7f1727f824f7dc34584822c84db94967998e11a175d7485",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.14",
+          "description": "tenant storage quota and cleanup audit tables",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.14__add_tenant_storage_governance.sql",
+          "sha256": "82d4f92a29e2601f941973120ca0503f6fe9a3f68d055158ffe9c742b0a9107f",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.15",
+          "description": "explicit media visibility and ownership metadata",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.15__add_media_asset_visibility.sql",
+          "sha256": "35799d7f62e9dbb86b849ca34c4add9df9fd7c9e8c307694d7b8af53e06b1b78",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.16",
+          "description": "scheduled task execution leases and bounded failure state",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.16__add_scheduled_task_execution_leases.sql",
+          "sha256": "52ef2ae308997ad141c2ace671b1e9f2ad2798476d66bac1f363fa671d1f1203",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.17",
+          "description": "notification dedup table",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.17__notification_dedup.sql",
+          "sha256": "0b43a6ea3e8e13ffb743a1315631c0b006ead734e860f6d84bd7c3ba710e583b",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.18",
+          "description": "mall product tables (product, card key, faq)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.18__add_mall_product_tables.sql",
+          "sha256": "3f132faaa6a3036e64efc58fa566f6231a9e4b145c795466504cdebab581d63f",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.19",
+          "description": "delivery statement session table",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.19__delivery_statement_session.sql",
+          "sha256": "95cfdd5468f0914b038e4bec3df4305d8c435a57eea8490f48f5707df76952ec",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.20",
+          "description": "add delivery_mode and card_group_id to delivery_text_source",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.20__add_delivery_source_card_mode.sql",
+          "sha256": "3118298b2a29cf9eb8e5bf4f568757a6bd1157405cbc103eded4f95c97dcc056",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.21",
+          "description": "add copy column to mall_product for AI rewrite",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.21__add_mall_product_copy.sql",
+          "sha256": "3d02b82ca5fb46367d9490eb92f1c363636368ab36f4384b272b08119e150f8a",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.22",
+          "description": "add from_mall and mall_product_id to delivery_text_source for marketplace purchased sources",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.22__add_delivery_source_mall_origin.sql",
+          "sha256": "6cf6cfee04f3bae1cb6dfaeb200feac935a711aa01b97a99130b08c6a05d908d",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.23",
+          "description": "preset default 10-minute auto_redelivery scheduled task for every tenant",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.23__preset_default_auto_redelivery_task.sql",
+          "sha256": "da07567f464e2aef6ab177b6bc07768a3022bf22fee436abaa8cade1058d6453",
+          "risk": "backfill",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.24",
+          "description": "fix mojibake task_name and backfill accountIds for preset auto_redelivery tasks",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.24__fix_preset_auto_redelivery_task.sql",
+          "sha256": "5614790b548a409dffbf706f48662ca67759318548f33cd19f87fb8f4312a1e1",
+          "risk": "backfill",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.25",
+          "description": "add source/workflow_id/workflow_execution_id/workflow_node_key to opportunity_image_history",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.25__add_opportunity_image_history_source.sql",
+          "sha256": "85f750b076a5a5c2160c7af42d33cdc78e646bc5ce3354ab966c5be47b43ce07",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.26",
+          "description": "add features_text and period_type to billing_plan",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.26__add_billing_plan_features_text_and_period_type.sql",
+          "sha256": "c818db66e5a42cff2026b15b3ed5973795136b3783e6cb92f3c057972e94587f",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.27",
+          "description": "refresh default AI customer service persona (systemPrompt, welcomeMessage, chatRules) for existing users still on initial defaults",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.27__refresh_default_ai_customer_service_persona.sql",
+          "sha256": "a2fa31a8c456547fb44c4dd39c0d3a5128b69bfe6cf61ef19cf8027951bdf260",
+          "risk": "backfill",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.28",
+          "description": "添加订单卖家备注字段",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.28__add_seller_remark_to_trade_order.sql",
+          "sha256": "9780999fb6856def49000132c1c9ad22ada7d5309bb4b23d889827f509ec7a7a",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.29",
+          "description": "套餐表新增月/季/年三档价格字段并回填现有价格",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.29__add_billing_plan_period_prices.sql",
+          "sha256": "01507fbb99d821d998a234b1e66aac5e1a6902d455d9dcf585efb87876c12ca2",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.30",
+          "description": "payment_order 表新增 period_type 字段，保存 VIP 订单计费周期",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.30__add_payment_order_period_type.sql",
+          "sha256": "a8d2623d5b289fe8c1d20a5e251e24ba766225aaf3896b2b9030e688d9f277ac",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.31",
+          "description": "delivery_goods_config 表添加唯一约束、JSON 列类型、辅助索引，修复软删除记录导致保存失败",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.31__delivery_goods_config_unique_constraint.sql",
+          "sha256": "277f238b3323936d6b4d17a6ee85e13da94b25396725df404dfb8c4167ada8a2",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.32",
+          "description": "delivery_record 表补齐 receiver_info JSON 列并加复合索引，修复实时自动发货因缺列导致 OperationalError 全部失败",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.32__add_delivery_record_receiver_info.sql",
+          "sha256": "39431ead26893c7c32804ae591a8b8e37fb67a8837c81041a7f54ca9a2ab35b3",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.33",
+          "description": "add api credential table and default price config for api-slider-solve module",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.33__add_api_credential.sql",
+          "sha256": "aad36921714519b0afc514be49813fbb9d346a958d802bb0cc8c874f88efeb11",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.34",
+          "description": "fix sent card items soft-deleted by _safe_mark_cards_used, restore visibility in stats/usage/details",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.34__fix_card_item_sent_visibility.sql",
+          "sha256": "82a7b681e1d57d4f8306443d372cb9d927ac7595097a1a029739606e7294532f",
+          "risk": "backfill",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.35",
+          "description": "change delivery_record.order_id from bigint to varchar(64) to fix xianyu orderId overflow causing NULL writes and false duplicate-suppression on multi-item orders",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.35__fix_delivery_record_order_id_to_varchar.sql",
+          "sha256": "005126521e9738840ebb3a44a5173acc9cbf4cdf8b70e9671684a7a24d8d2413",
+          "risk": "contract",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.36",
+          "description": "store API slider credentials as AES-GCM ciphertext for persistent display and copying",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.36__encrypt_api_credentials.sql",
+          "sha256": "5f693c2c949b50eeafad0c32c71e36fb17e9f6b167fc613e79491c4a7b91fc0a",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.37",
+          "description": "add idempotent API credential full reset operation gate",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.37__api_credential_reset_operation.sql",
+          "sha256": "cee54abb7e49dca5f63bf42f048e93e6464a8e2b2fa9e9adfde99f3d0baf7fe1",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.38",
+          "description": "add auto relist fields for goods",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.38__add_auto_relist_fields.sql",
+          "sha256": "75eaaf6db7a44fa6f02f3ce3c6c8547785e65b320e0861a365bf161115bf95a7",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.39",
+          "description": "add AI customer service (XiaoMeng) tables: session, message, billing config, knowledge base category/item, daily stats",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.39__add_ai_cs_tables.sql",
+          "sha256": "cd3f404926e84965f4d4bbb287d57da5abd9a2bba4f80a63b3cd59136a4d2e56",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.40",
+          "description": "add rate management tables: xianyu_rate, xianyu_rate_sync_task, xianyu_rate_account_state",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.40__add_rate_management_tables.sql",
+          "sha256": "36769a1c010523c0a9ad73a461ccd430a62386ea1e10287984f731b886b4b3bb",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.41",
+          "description": "add refund management tables: xianyu_refund, xianyu_refund_sync_task, xianyu_refund_account_state",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.41__add_refund_management_tables.sql",
+          "sha256": "06f26b434fd35e200c37e6327b9747e4fdc75c9bd14c9dc75f800f17f2e0e701",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.42",
+          "description": "create ai_model_tier_price table for tiered pricing by user vip level (normal/vip/svp)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.42__create_ai_model_tier_price.sql",
+          "sha256": "31a6a073607dd7cdf51604f75f4d250e8dd74170e9065428bb4cf3f9553ffea2",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.43",
+          "description": "add ai cs learned kb tables (5 tables: category, learned_kb, user_kb, binding, learning_log)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.43__add_ai_cs_learned_kb.sql",
+          "sha256": "dc400df6b30405c818ce93f981a8bcc37f9b559d1cb31ceae8208425cab782e6",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.44",
+          "description": "add member promotion activity tables (3 tables: activity, plan, quota_log) and extend payment_order with activity snapshot columns",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.44__add_member_promotion_activity.sql",
+          "sha256": "c88b6634dcd7e9960e2ae52673d8065ce23caeb0707f61eee004e45e93e4eb74",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.45",
+          "description": "expand ai_cs_knowledge base with 35 detailed entries across 12 categories (system_usage, xianyu_account, product_publish, auto_reply, auto_delivery, card_key, workflow, scheduled_task, ai_customer_service, membership, troubleshoot, faq)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.45__expand_ai_cs_knowledge_base.sql",
+          "sha256": "44a854163a668528bf51a9d0d396291a4b17ccf9fa9f684d4279dcc7b9da601e",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.46",
+          "description": "deepen ai_cs_knowledge base with comprehensive entries covering all frontend functions, API endpoints, parameter limits, and standard response approaches (17 categories)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.46__deepen_ai_cs_knowledge_base.sql",
+          "sha256": "dcc852ce4e4c35f800dcd4352944ab7e33aec23da70168d94c5aac3bff622e81",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.47",
+          "description": "predefined 15 business scenario categories for ai_cs_kb_category with code/keywords/is_system fields and conversation_turn_count on learned_kb; migrate legacy LLM-generated categories to predefined ones",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.47__predefined_kb_categories.sql",
+          "sha256": "fae40cde694fa50be57a6be5a37690afe4afb5f4adfb30e8e168a2abd6a069c1",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.48",
+          "description": "soft-delete legacy LLM-learned KB entries, learned bindings, and V1.47 flat categories in preparation for V1.49 three-level hierarchy (soft-delete only, no physical drop, rollback-able)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.48__softdelete_legacy_learned_kb.sql",
+          "sha256": "598bed4ca1b96ebcbe0f929bfa21521bd95fc40e3bec9ea5ef4d7f81772dd8c8",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.49",
+          "description": "three-level kb categories: add icon/color/description columns to ai_cs_kb_category, add source_type to ai_cs_learned_kb, soft-delete legacy flat categories, rebuild as 13 first-level + 68 second-level hierarchy (MySQL 8.0 compatible via INFORMATION_SCHEMA + PREPARE/EXECUTE; adds name_hash cleanup step for unique key conflicts)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.49__three_level_kb_categories.sql",
+          "sha256": "09cfc36a58597b2714b83d057691240543899ce7cc06cd8be3b842906aecd75c",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.50",
+          "description": "seed Q&A for general_trade parent category (6 second-level categories x 30 entries = 180 high-value sales-grade Q&A covering stock/shipping/refund/consult/price/login)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.50__seed_qa_general_trade.sql",
+          "sha256": "3182af439c43d0a0c0cf6e52b515db965e669d04e32fa585cabfd4003e891aca",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.51",
+          "description": "seed Q&A for fashion_bag parent category (5 second-level categories x 30 entries = 150 entries covering men/women/shoes/bags/accessories size, fabric, fit, authenticity, washing)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.51__seed_qa_fashion_bag.sql",
+          "sha256": "8e219d61824564654f826b7bf88ebfd853a73d1e1227159e4fc37c8abe6e9735",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.52",
+          "description": "seed Q&A for digital_appliance parent category (30+ entries covering phones, computers, audio, cameras, accessories)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.52__seed_qa_digital_appliance.sql",
+          "sha256": "de74778be057c6cea0c05263daf6e68e21f35eba147c2cc7065a15dd410cee48",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.53",
+          "description": "seed Q&A for beauty_care parent category (30+ entries covering skincare, makeup, fragrance, personal care)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.53__seed_qa_beauty_care.sql",
+          "sha256": "1fd75c38031c469ee33d4d862e3319b5a23da05b842a7f0e5114a7a984f42415",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.54",
+          "description": "seed Q&A for home_living parent category (30+ entries covering home goods, kitchen, furniture, decor)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.54__seed_qa_home_living.sql",
+          "sha256": "2cecc0f2b92a0f680d217323328696ae3d267764b0eb3efa7332dd1e4ff86f50",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.55",
+          "description": "seed Q&A for baby_maternity parent category (30+ entries covering maternity, infant goods, baby care)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.55__seed_qa_baby_maternity.sql",
+          "sha256": "19090f28c828a3d614ab8a1bd65072a40e9832d1a5a1e92aba2d356c5c0eb25b",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.56",
+          "description": "seed Q&A for sports_outdoor parent category (30+ entries covering sports gear, outdoor equipment, fitness)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.56__seed_qa_sports_outdoor.sql",
+          "sha256": "49dbf6b3e01db03865cc6c5cf496a5897afa885c284453f19b377be78cd01a39",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.57",
+          "description": "seed Q&A for books_textbook parent category (30+ entries covering books, textbooks, exam prep, stationery)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.57__seed_qa_books_textbook.sql",
+          "sha256": "e8d758b9a066613228675413fdf9125e627c9992f8115db3b1cb2620cf2dc6ba",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.58",
+          "description": "seed Q&A for art_collection parent category (30+ entries covering antiques, collectibles, jewelry, art)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.58__seed_qa_art_collection.sql",
+          "sha256": "ed4a165ab6fcdf5775ae328ee59b0cfbf48f162c0eeed55fd09a2f4a874f1da8",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.59",
+          "description": "seed Q&A for pet_supplies parent category (30+ entries covering pet food, pet supplies, pet care)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.59__seed_qa_pet_supplies.sql",
+          "sha256": "26a14b14e5dea463c5d8e5b070a2a70d3da318b72414b2c6e40dcf4b3655703d",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.60",
+          "description": "seed Q&A for auto_accessories parent category (30+ entries covering car accessories, parts, maintenance)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.60__seed_qa_auto_accessories.sql",
+          "sha256": "5ea3af418711621bc62757254a350a69fe57625efd61ab47b4b8cd9ab8bcff13",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.61",
+          "description": "seed Q&A for handcraft parent category (30+ entries covering handmade crafts, DIY materials, tools)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.61__seed_qa_handcraft.sql",
+          "sha256": "8aeab9f2b421dd7eb9ba003e18251f51dfb9c32fd2b7cdcb7a9b908031c05337",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.62",
+          "description": "seed Q&A for virtual_goods parent category (30+ entries covering software, activation codes, design templates, e-books)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.62__seed_qa_virtual_goods.sql",
+          "sha256": "f76e947dea43fd5026c7bfaba8dbeda2fe12c82f057d521d5ed0afbcd7b23f08",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.63",
+          "description": "add sku_property_key column to card_group for SKU-isolated card pools (multi-spec auto-delivery)",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.63__add_card_group_sku_property_key.sql",
+          "sha256": "268d84017ec8ec7124f797d9b7a93d1e13ff68d1b665b7bf11600df7b57edc8f",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.64",
+          "description": "fix V1.11 indexes silently failed on MySQL 8.0 (ADD INDEX IF NOT EXISTS unsupported) using INFORMATION_SCHEMA + PREPARE/EXECUTE dynamic SQL; add composite indexes for xianyu_trade_order/xianyu_trade_order_item/xianyu_account/opportunity_image_history to avoid full table scans",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.64__fix_silent_failed_indexes_and_add_perf_indexes.sql",
+          "sha256": "3f186784a0ec6014d959c50476f9a6d55d806dffe8ec3fa315d9d7e2f65921e6",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.65",
+          "description": "growth partner system tables (growth_global_config, growth_agent_tier_config, growth_invite_code, growth_referral_relation, growth_reward_record, growth_user_balance, growth_withdrawal_request) and sys_user columns (balance, referrer_id); documentation-only DDL, actual creation is idempotent via SchemaCompatibilityRunner.ensureGrowthTables()",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.65__create_growth_partner_tables.sql",
+          "sha256": "2b8fc726b4da6c2a6beff085a26665ba6c1ceedda6e8b0232405685840bfb436",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.66",
+          "description": "add segments JSON column to delivery_text_source for multi-segment delivery (text/image per segment, mutually exclusive); backward compatible with existing content column",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.66__add_delivery_text_source_segments.sql",
+          "sha256": "06c245b46f5cd644fea7c2f050a51d837ada1ddac3d89ca9d584edbf682c228c",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.67",
+          "description": "create supply_product and audit_record tables for supply center; add linked_supply_product_id column to card_group",
+          "path": "apps/core-api/src/main/resources/db/migration/V1.67__create_supply_product_tables.sql",
+          "sha256": "f9ff7d3e1e2103ee4bc93e9443c91a1368256074831c0c8829205527f4d558fa",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+          {
+            "version": "1.68",
+            "description": "add weight column to mall_product for display ordering control",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.68__add_mall_product_weight.sql",
+            "sha256": "17bf590b18fa3d1b98a58e5005e0252a24c062a33f46974839ea1c9607b62b3e",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.69",
+            "description": "membership upgrade: vip-single plan, store limits, prices and feature-switch store-limit row",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.69__membership_vip_single_store_limit.sql",
+            "sha256": "4c6986973ec2fd435626399ae355c3848b729ab8208a37b3f8a612d94257926e",
+            "risk": "contract",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.70",
+            "description": "refresh ai_cs_knowledge membership/token entries to four-tier plan and add realtime info query rules for AI assistant",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.70__refresh_ai_cs_knowledge_realtime_info.sql",
+            "sha256": "b033ebdba761836c92b19e989019e0e7ab640b1ea007589eb9908205dbc2425b",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.71",
+            "description": "ai_cs knowledge base performance indexes (fulltext + created_time/date/code indexes) and widen learned question column",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.71__ai_cs_perf_indexes_and_field_fixes.sql",
+            "sha256": "5d3930f9b7b98a0989be13010c7ae1bbea4b3246af81d2d4d13cb8bb9eac6a04",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.72",
+            "description": "ensure member_promotion tables exist (activity/plan/quota_log) and refresh promotion KB entry for AI assistant realtime query",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.72__ensure_member_promotion_tables_and_refresh_kb.sql",
+            "sha256": "16da527406476580dc8d1b5fb216185bcb0c4b42b0ad42b181fbb04c45dd2286",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.73",
+            "description": "refresh ai_cs_knowledge chat charging description (xiaomeng chat free) and context compression entry (remove internal fields)",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.73__refresh_ai_cs_chat_charging_kb.sql",
+            "sha256": "1414b8f527434ce3feb042d4b964aa8ff8155e50c85d9656595d211e85a42d5e",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.74",
+            "description": "seed workflow teaching knowledge base for xiaomeng assistant (nodes, default workflow, FAQ, edge cases)",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.74__seed_workflow_teaching_kb.sql",
+            "sha256": "d6382cdeb6bb9aadb716099563fb937ae373bea26291cc5ecf46fa189824055d",
+            "risk": "expand",
+            "rollback": "restore"
+          },
+          {
+            "version": "1.75",
+            "description": "add proactive message tables (user_feature_visit_log + ai_cs_proactive_message) for xiaomeng autonomous outreach on first workflow visit",
+            "path": "apps/core-api/src/main/resources/db/migration/V1.75__add_proactive_message_tables.sql",
+            "sha256": "ce2fc836b53b1720a65b21678fbc17886cd2145dfea8979206d0f9dd9013abd7",
+            "risk": "expand",
+            "rollback": "restore"
+          }
+        ],
+      "quarantined": [
+        {
+          "path": "apps/core-api/src/main/resources/db/migration-quarantine/LEGACY_V1.1__add_goods_sync_fields.sql.disabled",
+          "sha256": "efcb7cdbba01221e2a1840f1c0c023363667035906e45bd135ba42d055b897c8",
+          "reason": "Historical duplicate V1.1 used non-portable IF NOT EXISTS ALTER syntax; retained as audit evidence and never executable."
+        },
+        {
+          "path": "apps/core-api/src/main/resources/db/migration-quarantine/LEGACY_V1.11__add_open_source_ad_application_columns.sql.disabled",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "reason": "Empty file with version conflict against V1.11__user_frontend_performance_indexes.sql; never executed in production."
+        },
+        {
+          "path": "apps/core-api/src/main/resources/db/migration-quarantine/LEGACY_V1.12__add_instance_token_to_ad_application.sql.disabled",
+          "sha256": "38c21e17cd931cee3228a3e84ba7c8bde4bb50e25887b69f93285d676b260894",
+          "reason": "Version conflict against V1.12__add_china_address_dict.sql; targets open_source_ad_application table which does not exist in production; never executed."
+        }
+      ]
+    },
+    {
+      "id": "automation_mysql",
+      "engine": "mysql",
+      "owner": "automation-service",
+      "baselineVersion": "1.2",
+      "directory": "apps/automation-service/migrations",
+      "requireContiguousVersions": true,
+      "migrations": [
+        {
+          "version": "1.2",
+          "description": "chat message lookup index",
+          "path": "apps/automation-service/migrations/V1.2__add_chat_message_index.sql",
+          "sha256": "55fe004cab2fc93f0dedda540fd5aba006fe91eb7c3e5dc0cdc2142d0f3d23aa",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.3",
+          "description": "stable chat message identity fields",
+          "path": "apps/automation-service/migrations/V1.3__add_chat_message_fields.sql",
+          "sha256": "4b13728bd6dafaecff67b49853bd2108dc19008d2031ba1618ef775ede573c69",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.4",
+          "description": "stable conversation identity fields",
+          "path": "apps/automation-service/migrations/V1.4__add_conversation_fields.sql",
+          "sha256": "448d082278eafc0ffbd7ce548fb056560ec523e5b27bc9c2447985bb50b18ba4",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.5",
+          "description": "rebuild conversations from cleaned messages",
+          "path": "apps/automation-service/migrations/V1.5__rebuild_conversation.sql",
+          "sha256": "8ac0a542fc53c8052202c9869bfb509bece36423fef2b3ab8b5aed5c106cfe04",
+          "risk": "rebuild",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.6",
+          "description": "normalize chat collations",
+          "path": "apps/automation-service/migrations/V1.6__fix_collation_consistency.sql",
+          "sha256": "381e3252ec83b905d20049487b4672921f1698bfba034880852065aacd2f60c4",
+          "risk": "contract",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.7",
+          "description": "quick reply templates and seed data",
+          "path": "apps/automation-service/migrations/V1.7__add_quick_reply_template.sql",
+          "sha256": "2c96305878df1cda02edab8d1cd638311e906969d9bfc0720393ac890dccc38d",
+          "risk": "backfill",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.8",
+          "description": "captcha solve record table",
+          "path": "apps/automation-service/migrations/V1.8__add_captcha_solve_record.sql",
+          "sha256": "a51959454c7365e93f44d85fd29fd996416cd91a25d4452e1d26443c96fd15d9",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.9",
+          "description": "captcha solve record open_reason and solve_reason columns",
+          "path": "apps/automation-service/migrations/V1.9__add_captcha_solve_record_reasons.sql",
+          "sha256": "0d58ca582f96659059968df70030ff5b214c81ee246447efc9b79f5bf35b61af",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.10",
+          "description": "captcha backoff state and account proxy binding",
+          "path": "apps/automation-service/migrations/V1.10__captcha_backoff_and_account_proxy.sql",
+          "sha256": "e36bc92ae9b28a7e04a8e5d177e199cf890a53a3a0bd4895d55fb412d2bc25fd",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.11",
+          "description": "pending AI billing table for retry-safe charging",
+          "path": "apps/automation-service/migrations/V1.11__add_pending_billing_table.sql",
+          "sha256": "eb7ec1909edb08cab2f92d456d91dd43745dba196bc3f4cc139ffb05e9bb02fc",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.12",
+          "description": "workflow goods draft table for publish-before-save flow",
+          "path": "apps/automation-service/migrations/V1.12__create_workflow_goods_draft.sql",
+          "sha256": "37d37420395a3251eee8e811b45aeb3998da055bedf193f7d5e554b1dcfa3a03",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.13",
+          "description": "conversation auto-reply runtime state (manual intervention pause/resume) and chat message AI flag",
+          "path": "apps/automation-service/migrations/V1.13__add_conversation_auto_reply_state.sql",
+          "sha256": "952eb04c7a2f1e661a34fcb5a3973a34df88ae41d30b8b82f40c958859f27706",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.14",
+          "description": "fix captcha_solve_record.deleted NULL default causing admin-web records invisible",
+          "path": "apps/automation-service/migrations/V1.14__fix_captcha_solve_record_deleted_default.sql",
+          "sha256": "5aa9c7c30cc0431b941ffbdc8541ca7930329ae30278623b5de308aff8dc03a7",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.15",
+          "description": "add priority, failure_reason, queued_at, started_at, finished_at to captcha_solve_record for priority queue scheduling",
+          "path": "apps/automation-service/migrations/V1.15__add_captcha_solve_record_priority_and_tracking.sql",
+          "sha256": "44fd236b1b57368e79a8d73730c46efa9adf9d4fd49f0bdfe7020b1b4cc19338",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.16",
+          "description": "add account solve exclusion table for inactive users (3 days no login)",
+          "path": "apps/automation-service/migrations/V1.16__add_account_solve_exclusion_table.sql",
+          "sha256": "0c879447050a9a99ba13eb37369513aa73f8484663aab569c5954d0adc22cc91",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.17",
+          "description": "add api captcha solve record table for external slider solve api",
+          "path": "apps/automation-service/migrations/V1.17__add_api_captcha_solve_record.sql",
+          "sha256": "edf41c4eb8adf5091b5117bb53011c72e64c3f1f0e5f3f40eb59e9f63a143b44",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.18",
+          "description": "add fish shop goods metrics columns (gmt_create, exposure_count_30d, view_count_30d) to xianyu_goods",
+          "path": "apps/automation-service/migrations/V1.18__add_fish_shop_goods_metrics.sql",
+          "sha256": "f47db5e4e970f13d4599d1d324fac4674cfb4cbc65ffb2793950172b4f9dc229",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.19",
+          "description": "add fish shop multi-spec SKU/property/value/edit-snapshot tables",
+          "path": "apps/automation-service/migrations/V1.19__add_fish_shop_sku_tables.sql",
+          "sha256": "7e1e133cb0177f0ce3c3a2390fb75cd104adafb2979fe4f3c6985ea3427e7850",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.20",
+          "description": "extend snapshot table for normal account",
+          "path": "apps/automation-service/migrations/V1.20__extend_snapshot_table.sql",
+          "sha256": "c46f49623526adae7ea9e6d5405b2bb72790ce65510a60f93c718efca5aa2caf",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.21",
+          "description": "add fish shop goods edit capability columns (can_edit, edit_note) to xianyu_goods",
+          "path": "apps/automation-service/migrations/V1.21__add_fish_shop_goods_edit_capability.sql",
+          "sha256": "9db650227e8acc44a073157e8ce7318f887ccd807136d6475582a90bd196c9cd",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.22",
+          "description": "add refund management tables: xianyu_refund, xianyu_refund_sync_task, xianyu_refund_account_state",
+          "path": "apps/automation-service/migrations/V1.22__add_refund_management_tables.sql",
+          "sha256": "ee3d7c3840f003ab71be9ebe6759751d0081075ef1d4cd72523c8fadccdc83a4",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.23",
+          "description": "add rate management tables: xianyu_rate, xianyu_rate_sync_task, xianyu_rate_account_state",
+          "path": "apps/automation-service/migrations/V1.23__add_rate_management_tables.sql",
+          "sha256": "44555d5227fcd5049c98e26a340bb3a403637b057f1f9fa12428719644ea56b9",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.24",
+          "description": "create captcha solve attempt detail table for success rate statistics",
+          "path": "apps/automation-service/migrations/V1.24__create_captcha_solve_attempt.sql",
+          "sha256": "696cb426ce7664303f8cb2da6aec280a1c340da1dfa7796824feae6d14690a1d",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.25",
+          "description": "auto rate scheduler: add schedule_hour column and execution log table",
+          "path": "apps/automation-service/migrations/V1.25__add_auto_rate_schedule_and_logs.sql",
+          "sha256": "f73d43e845180d457cd5ea0545a2e4e0d1ac8033ee91d5f4d9951084464b2566",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.26",
+          "description": "add message service indexes for conversation list and context message queries",
+          "path": "apps/automation-service/migrations/V1.26__add_message_service_indexes.sql",
+          "sha256": "5cfef55b87f5d80e6584eda694e3e6571ccfd096d058c43719ea39a0c929fd8e",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.27",
+          "description": "fix V1.25 silent-failed schema objects on MySQL 8.0/8.4 (schedule_hour column, idx_xyaarc_enabled_hour index, card_group.sku_property_key, xianyu_auto_rate_log table)",
+          "path": "apps/automation-service/migrations/V1.27__fix_v1_25_silent_failed_schema.sql",
+          "sha256": "eed7789e6c3fdb8952c6b5b6eae845951d2adcb954a958278d05aaee25acbfc2",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.28",
+          "description": "add proxy_source column to xianyu_captcha_solve_record for residential IP vs server IP success rate comparison (Plan E)",
+          "path": "apps/automation-service/migrations/V1.28__add_captcha_solve_record_proxy_source.sql",
+          "sha256": "6899ab7b89484968e8c04cf7c91f6305ebfdbb8683b5dd20836b3a86de90c25e",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.29",
+          "description": "add message_filter table for keyword-based skip_reply / skip_notify rules",
+          "path": "apps/automation-service/migrations/V1.29__add_message_filter_table.sql",
+          "sha256": "5b85772d1ef5dd400dc56e83d089ac1ed4e40d1658009927236d9aae25a60074",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.30",
+          "description": "add default_reply and default_reply_record tables for account-level fallback replies",
+          "path": "apps/automation-service/migrations/V1.30__add_default_reply_tables.sql",
+          "sha256": "0957bb26f40158789cde723938e04928a2543d7765bfb2e19f8fa0c27edf46d8",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.31",
+          "description": "add xy_goods_id and reply_image columns to auto_reply_rule for goods-scoped and image keyword replies",
+          "path": "apps/automation-service/migrations/V1.31__add_auto_reply_rule_goods_and_image.sql",
+          "sha256": "9f63ee185db7f161165aa2717a569ba70f734e5ed517306b45cfdde3b40b6af8",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.32",
+          "description": "add personal_blacklist table for delivery interception by buyer",
+          "path": "apps/automation-service/migrations/V1.32__add_personal_blacklist_table.sql",
+          "sha256": "d44b8d6d32009042ce6a4d39c0d20a83c8cdf005e0ec8a68f1054d8c76d27823",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.33",
+          "description": "add delivery_block_rule table for buyer_has_order / buyer_unconfirmed delivery interception rules",
+          "path": "apps/automation-service/migrations/V1.33__add_delivery_block_rule_table.sql",
+          "sha256": "3e972b7aa6b00aae4921bba57259122c0250579d111644257a4bab07280c413c",
+          "risk": "expand",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.34",
+          "description": "add refund cancel config columns to xianyu_account and unregister columns to xianyu_trade_order",
+          "path": "apps/automation-service/migrations/V1.34__add_refund_cancel_config.sql",
+          "sha256": "668a884ab04c6823cc3fe4dc181f3fffd16de8199727779c13c90427877c15ff",
+          "risk": "expand",
+          "rollback": "restore"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "id": "crawler_postgres",
+      "engine": "postgresql",
+      "owner": "crawler-service",
+      "baselineVersion": "1.1",
+      "directory": "apps/crawler-service/migrations",
+      "requireContiguousVersions": true,
+      "migrations": [
+        {
+          "version": "1.1",
+          "description": "crawler schema baseline and legacy data normalization",
+          "path": "apps/crawler-service/migrations/V1.1__baseline_crawler_schema.sql",
+          "sha256": "f7161ae2ac98f866f448c361f0acccf6009161d08db7cd0642dc324eb7028993",
+          "risk": "rebuild",
+          "rollback": "restore"
+        },
+        {
+          "version": "1.2",
+          "description": "add retrying status to goofish_crawl_jobs",
+          "path": "apps/crawler-service/migrations/V1.2__add_retrying_status_to_crawl_jobs.sql",
+          "sha256": "21faa312311ae36211197f3c812d269cb5522700798258e0889c1b63ea6d76b8",
+          "risk": "expand",
+          "rollback": "restore"
+        }
+      ],
+      "quarantined": []
+    }
+  ]
+}

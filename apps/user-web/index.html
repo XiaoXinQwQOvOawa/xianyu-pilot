@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="/xya/brand/brand_002.png" />
+    <title>xianyu-pilot-pro 闲鱼助手</title>
+    <!-- 预加载首屏品牌图片：boot-screen 与 Sidebar 登录后立即需要 -->
+    <link rel="preload" as="image" href="/xya/brand/brand_004.png" />
+    <!-- 内联 critical CSS，避免白屏等待 entry CSS 下载 -->
+    <style>
+      body{margin:0;background:#f6f9ff;font-family:system-ui,-apple-system,sans-serif}
+      .boot-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#3b82f6}
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
