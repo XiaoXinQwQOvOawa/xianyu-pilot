@@ -181,7 +181,7 @@
     }
   }
 
-  function openEdit(row: NotificationChannelDefault) {
+  function openEdit(row: any) {
     form.id = row.id
     form.name = row.name
     form.channelType = row.channelType
@@ -221,7 +221,7 @@
     }
   }
 
-  async function onToggle(row: NotificationChannelDefault, value: number) {
+  async function onToggle(row: any, value: number) {
     togglingId.value = row.id
     try {
       await setNotificationChannelEnabled(row.id, value)
